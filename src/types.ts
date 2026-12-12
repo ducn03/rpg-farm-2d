@@ -134,6 +134,20 @@ export interface MapNpc {
   y: number;
 }
 
+export type FacingDir = 0 | 1 | 2 | 3; // 0=down, 1=up, 2=left, 3=right
+
+export interface MapProp {
+  x: number;
+  y: number;
+  sheet: 'nature' | 'house';
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  scale: number;
+  solidRadius?: number;
+}
+
 export interface MapDefinition {
   id: MapId;
   name: string;
@@ -142,13 +156,13 @@ export interface MapDefinition {
   width: number;
   height: number;
   groundY: number;
-  safeZoneMaxX?: number;
+  safeZone?: { x: number; y: number; r: number };
   biome: 'bamboo' | 'meadow' | 'swamp' | 'volcano' | 'snow';
   recommendedRealmIndex: number;
   recommendedText: string;
-  worldMapPos: { x: number; y: number }; // percentage 0..100 for World Map screen
+  worldMapPos: { x: number; y: number };
   connections: MapId[];
-  platforms: Platform[];
+  props: MapProp[];
   portals: Portal[];
   npc?: MapNpc;
   enemyPool: string[];
@@ -215,6 +229,7 @@ export interface PlayerState {
   vx: number;
   vy: number;
   facing: 1 | -1;
+  dir: FacingDir;
   onGround: boolean;
   flying: boolean;
   meditating: boolean;
@@ -264,6 +279,7 @@ export interface EnemyEntity {
   vx: number;
   vy: number;
   facing: 1 | -1;
+  dir: FacingDir;
   width: number;
   height: number;
   color: string;
@@ -313,15 +329,19 @@ export interface Projectile {
 export interface PixelVfxEvent {
   kind:
     | 'slash'
+    | 'circular_slash'
+    | 'claw'
     | 'lightning'
     | 'sword_rain'
     | 'ice_nova'
     | 'lava_spike'
     | 'tornado'
+    | 'formation'
     | 'blink_afterimage'
     | 'explosion';
   x: number;
   y: number;
+  angle?: number;
   facing?: 1 | -1;
   radius: number;
   color: string;

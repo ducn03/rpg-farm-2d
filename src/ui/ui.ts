@@ -5,7 +5,14 @@ import { getRealm, REALMS } from '../data/realms';
 import { sfx } from '../engine/audio';
 import { exportAccountJson } from '../engine/storage';
 import type { GameEngine } from '../game/engine';
-import { drawPixelChibiHero, drawPixelItemIcon, drawPixelSkillIcon } from '../game/pixelArt';
+import {
+  CHAR_SRCS,
+  drawNaActor,
+  drawXianxiaFormation,
+  getImg,
+  getItemIconSrc,
+} from '../game/naAssets';
+import { drawPixelSkillIcon } from '../game/pixelArt';
 import { getStatUpgradeCost } from '../game/stats';
 import type { EquipmentSlot, ShopItem, SkillSlotIndex, StatKey } from '../types';
 
@@ -81,9 +88,9 @@ export class GameUI {
     this.engine = engine;
     this.onOpenAccountMenu = onOpenAccountMenu;
 
-    // Draw pixel elixir icon on Q slot
-    const elxItem = ITEM_MAP.get('elx_1')!;
-    drawPixelItemIcon(document.getElementById('icon-elixir') as HTMLCanvasElement, elxItem);
+    // Real hand-drawn CC0 elixir icon on Q slot
+    const elxEl = document.getElementById('icon-elixir') as HTMLImageElement | null;
+    if (elxEl) elxEl.src = getItemIconSrc('elx_1');
 
     this.buildSkillBar();
     this.bindEvents();
@@ -307,23 +314,22 @@ export class GameUI {
     // Top-right crisp pixel minimap
     this.drawMinimap();
 
-    // Animate Paper-Doll chibi character when Hành Trang -> Trang Bị is open!
+    // Animate real CC0 hero sprite + floating vertical sword + Xianxia Formation inside Hành Trang!
     if (this.dollCanvas && !this.modalInv.classList.contains('hidden')) {
       const ctx = this.dollCanvas.getContext('2d');
       if (ctx) {
-        ctx.clearRect(0, 0, this.dollCanvas.width, this.dollCanvas.height);
-        ctx.save();
-        ctx.translate(Math.round(this.dollCanvas.width / 2), Math.round(this.dollCanvas.height * 0.92));
-        drawPixelChibiHero(ctx, {
-          path: p.path,
-          equipment: p.equipment,
-          pose: 'idle',
-          time: this.engine.time,
-          facing: 1,
-          ascended: p.ascendTimer > 0,
-          scale: 4.5,
-        });
-        ctx.restore();
+        const cw = this.dollCanvas.width;
+        const ch = this.dollCanvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+        drawXianxiaFormation(ctx, cw / 2, ch * 0.78, 46, pathDef.primaryColor, this.engine.time, 0.55);
+        const row = Math.floor(this.engine.time * 4) % 4;
+        drawNaActor(ctx, CHAR_SRCS[p.path], 0, row, cw / 2, ch * 0.82, 4.4);
+        const wpnId = p.equipment.weapon ?? (p.path === 'ma' ? 'wpn_blood_blade' : p.path === 'yeu' ? 'wpn_quykhu' : 'wpn_qingfeng');
+        const wpnImg = getImg(getItemIconSrc(wpnId));
+        if (wpnImg) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(wpnImg, Math.round(cw * 0.72), Math.round(ch * 0.25 + Math.sin(this.engine.time * 4) * 4), 26, 46);
+        }
       }
     }
   }
@@ -347,9 +353,17 @@ export class GameUI {
             : '#1d3625';
     ctx.fillRect(0, 0, w, h);
 
-    if (map.safeZoneMaxX) {
-      ctx.fillStyle = 'rgba(86, 214, 176, 0.25)';
-      ctx.fillRect(0, 0, Math.round((map.safeZoneMaxX / map.width) * w), h);
+    if (map.safeZone) {
+      ctx.fillStyle = 'rgba(86, 214, 176, 0.35)';
+      ctx.beginPath();
+      ctx.arc(
+        (map.safeZone.x / map.width) * w,
+        (map.safeZone.y / map.height) * h,
+        (map.safeZone.r / map.width) * w,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
     }
 
     // Portals
@@ -411,7 +425,7 @@ export class GameUI {
           <div class="doll-slot-box ${item ? `rarity-${item.rarity}` : ''}" data-eq-slot="${slot}" data-item-id="${item?.id ?? ''}" title="${item ? item.name : label}">
             ${
               item
-                ? `<canvas width="36" height="36" data-icon-item="${item.id}"></canvas>`
+                ? `<img class="pixel-item-img" src="${getItemIconSrc(item.id)}" alt="${item.name}" />`
                 : `<span class="doll-slot-empty">${short}</span>`
             }
           </div>
@@ -494,7 +508,7 @@ export class GameUI {
                       const tag = isEq ? 'Mặc' : isOwn ? 'Có' : `${item.price}`;
                       return `
                         <div class="bag-cell rarity-${item.rarity} ${isSel ? 'selected' : ''}" data-select-item="${item.id}" title="${item.name}">
-                          <canvas width="36" height="36" data-icon-item="${item.id}"></canvas>
+                          <img class="pixel-item-img" src="${getItemIconSrc(item.id)}" alt="${item.name}" />
                           <span class="bag-cell-tag">${tag}</span>
                         </div>
                       `;
@@ -516,12 +530,6 @@ export class GameUI {
     `;
 
     this.dollCanvas = document.getElementById('doll-hero-canvas') as HTMLCanvasElement;
-
-    // Render all crisp pixel item icons
-    this.elInvContent.querySelectorAll<HTMLCanvasElement>('canvas[data-icon-item]').forEach((cv) => {
-      const item = ITEM_MAP.get(cv.dataset.iconItem!);
-      if (item) drawPixelItemIcon(cv, item);
-    });
 
     this.elInvContent.querySelectorAll<HTMLButtonElement>('.bag-subtab').forEach((btn) => {
       btn.addEventListener('click', () => {

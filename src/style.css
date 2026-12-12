@@ -816,6 +816,13 @@ body,
 .bag-cell.rarity-epic { border-color: #c084fc; }
 .bag-cell.rarity-legendary { border-color: #facc15; }
 
+.pixel-item-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
 .bag-cell-tag {
   position: absolute;
   bottom: 2px;

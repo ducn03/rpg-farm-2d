@@ -11,7 +11,7 @@ import {
   verifyLogin,
 } from '../engine/storage';
 import type { GameEngine } from '../game/engine';
-import { drawPixelChibiHero } from '../game/pixelArt';
+import { CHAR_SRCS, drawNaActor, drawXianxiaFormation, getImg, getItemIconSrc } from '../game/naAssets';
 import type { AccountSaveFile, CultivationPath } from '../types';
 
 type MenuTab = 'saves' | 'login' | 'create';
@@ -134,17 +134,19 @@ export class AccountMenu {
     this.previewCanvases.forEach((canvas, path) => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.translate(Math.round(canvas.width / 2), Math.round(canvas.height * 0.9));
-      drawPixelChibiHero(ctx, {
-        path,
-        pose: path === this.selectedPath ? 'attack' : 'idle',
-        time,
-        facing: 1,
-        scale: 3.4,
-      });
-      ctx.restore();
+      const cw = canvas.width;
+      const ch = canvas.height;
+      ctx.clearRect(0, 0, cw, ch);
+      const pathDef = CULTIVATION_PATHS[path];
+      drawXianxiaFormation(ctx, cw / 2, ch * 0.78, 38, pathDef.primaryColor, time * 1.4, path === this.selectedPath ? 0.85 : 0.4);
+      const row = path === this.selectedPath ? Math.floor(time * 6) % 4 : 0;
+      drawNaActor(ctx, CHAR_SRCS[path], 0, row, cw / 2, ch * 0.82, 3.8);
+      const wpnId = path === 'ma' ? 'wpn_blood_blade' : path === 'yeu' ? 'wpn_quykhu' : 'wpn_qingfeng';
+      const wpnImg = getImg(getItemIconSrc(wpnId));
+      if (wpnImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(wpnImg, Math.round(cw * 0.7), Math.round(ch * 0.25 + Math.sin(time * 5) * 3), 22, 38);
+      }
     });
   }
 

@@ -10,6 +10,7 @@ import type {
   EnemyEntity,
   EnemyTemplate,
   EquipmentSlot,
+  FacingDir,
   FloatingText,
   LootDrop,
   MapDefinition,
@@ -24,7 +25,6 @@ import type {
 } from '../types';
 import { computePlayerStats, getStatUpgradeCost } from './stats';
 
-const GRAVITY = 1280;
 const BOSS_KILL_THRESHOLD = 14;
 
 export interface GameCallbacks {
@@ -33,6 +33,12 @@ export interface GameCallbacks {
   onOpenInventory: (tab?: 'equip' | 'skills' | 'realm' | 'world' | 'settings') => void;
   onAccountLoaded: () => void;
   onLoggedOut: () => void;
+}
+
+function vectorToDir(dx: number, dy: number, fallback: FacingDir): FacingDir {
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 2 : 3;
+  return dy < 0 ? 1 : 0;
 }
 
 export class GameEngine {
@@ -45,7 +51,7 @@ export class GameEngine {
   public texts: FloatingText[] = [];
   public particles: PixelParticle[] = [];
 
-  public camera = { x: 320, y: 530, shake: 0 };
+  public camera = { x: 360, y: 600, shake: 0 };
   public paused = true;
   public loggedIn = false;
   public time = 0;
@@ -54,7 +60,6 @@ export class GameEngine {
   private nextUid = 1;
   private spawnTimer = 0;
   private saveTimer = 0;
-  private dropThroughTimer = 0;
   private callbacks: GameCallbacks;
 
   constructor(callbacks: GameCallbacks) {
@@ -63,7 +68,7 @@ export class GameEngine {
     this.stats = computePlayerStats(this.player);
     this.player.hp = this.stats.maxHp;
     this.player.mp = this.stats.maxMp;
-    this.loadMap('thanhvan', 340, MAPS.thanhvan.groundY);
+    this.loadMap('thanhvan', 380, 650);
   }
 
   public getMap(): MapDefinition {
@@ -75,11 +80,12 @@ export class GameEngine {
       accountId: '',
       characterName: 'Vô Danh',
       path: 'tien',
-      x: 340,
+      x: 380,
       y: 650,
       vx: 0,
       vy: 0,
       facing: 1,
+      dir: 0,
       onGround: true,
       flying: false,
       meditating: false,
@@ -143,7 +149,8 @@ export class GameEngine {
     };
 
     this.recalcStats(true);
-    this.loadMap(mapId, mapId === 'thanhvan' ? 350 : 210, MAPS[mapId].groundY);
+    const sx = mapId === 'thanhvan' ? 380 : 230;
+    this.loadMap(mapId, sx, 620);
     this.loggedIn = true;
     this.paused = false;
     this.callbacks.onAccountLoaded();
@@ -155,9 +162,7 @@ export class GameEngine {
   }
 
   public logout(): void {
-    if (this.loggedIn) {
-      this.saveNow();
-    }
+    if (this.loggedIn) this.saveNow();
     this.loggedIn = false;
     this.paused = true;
     this.clearInputs();
@@ -175,7 +180,6 @@ export class GameEngine {
     this.player.y = spawnY;
     this.player.vx = 0;
     this.player.vy = 0;
-    this.player.flying = false;
     this.player.meditating = false;
     this.player.targetEnemyUid = null;
 
@@ -186,12 +190,12 @@ export class GameEngine {
     this.particles = [];
 
     const map = this.getMap();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 12; i++) {
       this.spawnMapEnemy(map, true);
     }
 
     this.camera.x = this.player.x;
-    this.camera.y = this.player.y - 120;
+    this.camera.y = this.player.y;
     this.callbacks.onUiDirty();
   }
 
@@ -227,28 +231,18 @@ export class GameEngine {
     }
     if (this.paused) return;
 
-    if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
+    // Space toggles Ngự Kiếm Phi Hành (hovering flight speed boost over obstacles!)
+    if (code === 'Space') {
       this.player.meditating = false;
-      if (this.player.onGround) {
-        this.player.vy = -560;
-        this.player.onGround = false;
-        sfx.jump(false);
-        this.spawnBurst(this.player.x, this.player.y, '#e2e8f0', 6, 90);
-      } else if (!this.player.flying && this.player.mp > 6) {
+      if (!this.player.flying && this.player.mp > 5) {
         this.player.flying = true;
-        this.player.vy = -120;
         sfx.jump(true);
-        this.spawnBurst(this.player.x, this.player.y, this.getPathAccentColor(), 8, 110);
-      }
-    }
-
-    if (code === 'KeyS' || code === 'ArrowDown') {
-      if (this.player.flying) {
+        this.addFloatingText(this.player.x, this.player.y - 54, 'NGỰ KIẾM PHI HÀNH', '#56d6b0', 11);
+      } else {
         this.player.flying = false;
-      } else if (this.player.onGround && this.player.y < this.getMap().groundY - 5) {
-        this.dropThroughTimer = 0.25;
-        this.player.onGround = false;
+        sfx.jump(false);
       }
+      return;
     }
 
     if (code === 'Tab') {
@@ -287,9 +281,7 @@ export class GameEngine {
   public toggleAutoFarm(): void {
     this.player.autoFarm = !this.player.autoFarm;
     this.callbacks.onToast(
-      this.player.autoFarm
-        ? 'Đã bật Tự Động Đánh (Auto-Farm) — Bấm T để tắt'
-        : 'Đã tắt Tự Động Đánh',
+      this.player.autoFarm ? 'Đã bật Tự Động Đánh (Auto-Farm)' : 'Đã tắt Tự Động Đánh',
       'info'
     );
     this.callbacks.onUiDirty();
@@ -337,7 +329,7 @@ export class GameEngine {
     const map = this.getMap();
     const p = this.player;
 
-    if (map.npc && Math.hypot(p.x - map.npc.x, p.y - map.npc.y) < 140) {
+    if (map.npc && Math.hypot(p.x - map.npc.x, p.y - map.npc.y) < 120) {
       this.callbacks.onOpenInventory('equip');
       return;
     }
@@ -356,9 +348,8 @@ export class GameEngine {
   public travelToMap(mapId: MapId): void {
     if (!this.loggedIn || this.player.mapId === mapId) return;
     sfx.portal();
-    const map = MAPS[mapId];
-    this.loadMap(mapId, mapId === 'thanhvan' ? 350 : 210, map.groundY);
-    this.callbacks.onToast(`Ngự kiếm truyền tống đến ${map.name}!`, 'info');
+    this.loadMap(mapId, mapId === 'thanhvan' ? 380 : 230, 620);
+    this.callbacks.onToast(`Ngự kiếm truyền tống đến ${MAPS[mapId].name}!`, 'info');
     this.saveNow();
   }
 
@@ -380,24 +371,34 @@ export class GameEngine {
     p.tuVi -= req;
     p.realmIndex += 1;
     p.tiemNang += 110 * p.realmIndex;
-    p.tribulationTimer = 1.2;
+    p.tribulationTimer = 1.4;
 
     const newRealm = getRealm(p.realmIndex);
     this.recalcStats(true);
     sfx.breakthrough();
-    this.camera.shake = 12;
+    this.camera.shake = 10;
 
-    this.vfx.push({
-      kind: 'lightning',
-      x: p.x,
-      y: p.y,
-      radius: 140,
-      color: newRealm.color,
-      life: 0.75,
-      maxLife: 0.75,
-    });
-    this.spawnBurst(p.x, p.y - 36, newRealm.color, 28, 280);
-    this.addFloatingText(p.x, p.y - 98, `ĐỘT PHÁ ${newRealm.name.toUpperCase()}!`, '#fde047', 18);
+    this.vfx.push(
+      {
+        kind: 'formation',
+        x: p.x,
+        y: p.y,
+        radius: 175,
+        color: newRealm.color,
+        life: 2.2,
+        maxLife: 2.2,
+      },
+      {
+        kind: 'lightning',
+        x: p.x,
+        y: p.y - 20,
+        radius: 130,
+        color: newRealm.color,
+        life: 0.7,
+        maxLife: 0.7,
+      }
+    );
+    this.addFloatingText(p.x, p.y - 72, `ĐỘT PHÁ ${newRealm.name.toUpperCase()}!`, '#fde047', 17);
     this.callbacks.onToast(`Độ Kiếp thành công! Tấn thăng ${newRealm.name}!`, 'realm');
     this.saveNow();
   }
@@ -453,7 +454,6 @@ export class GameEngine {
       this.callbacks.onToast(`Cần đạt cảnh giới ${getRealm(item.minRealm).name}!`, 'danger');
       return;
     }
-
     if (p.spiritStones < item.price) {
       this.callbacks.onToast(`Thiếu ${item.price - p.spiritStones} Linh Thạch!`, 'danger');
       return;
@@ -482,8 +482,7 @@ export class GameEngine {
     p.hp = Math.min(this.stats.maxHp, p.hp + healHp);
     p.mp = Math.min(this.stats.maxMp, p.mp + healMp);
     sfx.elixir();
-    this.addFloatingText(p.x, p.y - 78, `+${healHp} HP · +${healMp} MP`, '#4ade80', 13);
-    this.spawnBurst(p.x, p.y - 36, '#4ade80', 12, 130);
+    this.addFloatingText(p.x, p.y - 54, `+${healHp} HP · +${healMp} MP`, '#4ade80', 12);
     this.callbacks.onUiDirty();
   }
 
@@ -505,13 +504,10 @@ export class GameEngine {
       p.skillCooldowns[slot] = def.cooldown;
       if (p.meditating) {
         p.vx = 0;
+        p.vy = 0;
         sfx.meditate();
-        if (p.path === 'yeu') {
-          p.shieldTimer = 6;
-          this.addFloatingText(p.x, p.y - 84, 'YÊU ĐAN HỘ THỂ', def.color, 13);
-        } else {
-          this.addFloatingText(p.x, p.y - 84, def.name.toUpperCase(), def.color, 13);
-        }
+        if (p.path === 'yeu') p.shieldTimer = 6;
+        this.addFloatingText(p.x, p.y - 58, def.name.toUpperCase(), def.color, 12);
       }
       return;
     }
@@ -519,13 +515,13 @@ export class GameEngine {
     p.meditating = false;
 
     if (def.behavior === 'combo') {
-      if (p.attackTimer <= 0) this.performSwordCombo();
+      if (p.attackTimer <= 0) this.performBasicCombo();
       return;
     }
 
     if (p.skillCooldowns[slot] > 0) return;
     if (p.mp < def.mpCost) {
-      this.addFloatingText(p.x, p.y - 74, 'Thiếu Linh Lực! (Bấm 3 gồng KI)', '#67e8f9', 12);
+      this.addFloatingText(p.x, p.y - 54, 'Thiếu Linh Lực! (Bấm 3 gồng KI)', '#7dd3fc', 11);
       return;
     }
 
@@ -533,15 +529,12 @@ export class GameEngine {
     p.skillCooldowns[slot] = def.cooldown;
 
     const target = this.getTargetEnemy();
-    if (target) p.facing = target.x >= p.x ? 1 : -1;
-
-    const ox = p.x + p.facing * 24;
-    const oy = p.y - 42;
-    const aimAngle = target
-      ? Math.atan2(target.y - target.height * 0.5 - oy, target.x - ox)
-      : p.facing === 1
-        ? 0
-        : Math.PI;
+    let aimAngle = p.dir === 0 ? Math.PI / 2 : p.dir === 1 ? -Math.PI / 2 : p.dir === 2 ? Math.PI : 0;
+    if (target) {
+      aimAngle = Math.atan2(target.y - p.y, target.x - p.x);
+      p.dir = vectorToDir(target.x - p.x, target.y - p.y, p.dir);
+      p.facing = target.x >= p.x ? 1 : -1;
+    }
 
     p.attackAnimTimer = 0.28;
 
@@ -549,24 +542,24 @@ export class GameEngine {
       case 'fan_swords': {
         sfx.flyingSwords();
         for (let i = 0; i < 5; i++) {
-          const ang = aimAngle + (i - 2) * 0.09;
-          const spd = 700 + i * 20;
+          const ang = aimAngle + (i - 2) * 0.14;
+          const spd = 610;
           const dmg = this.rollDamage(0.95);
           this.projectiles.push({
             uid: this.nextUid++,
             fromPlayer: true,
             kind: 'flying_sword',
-            x: ox,
-            y: oy + (i - 2) * 7,
+            x: p.x + Math.cos(ang) * 20,
+            y: p.y - 20 + Math.sin(ang) * 20,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
             angle: ang,
-            radius: 13,
+            radius: 16,
             damage: dmg.amount,
             isCrit: dmg.isCrit,
             color: def.color,
-            life: 0.9,
-            maxLife: 0.9,
+            life: 0.85,
+            maxLife: 0.85,
             pierce: 4,
             hitUids: new Set(),
           });
@@ -576,27 +569,38 @@ export class GameEngine {
 
       case 'demon_claw': {
         sfx.flyingSwords();
+        const cx = target ? target.x : p.x + Math.cos(aimAngle) * 100;
+        const cy = target ? target.y : p.y + Math.sin(aimAngle) * 100;
+        this.vfx.push({
+          kind: 'claw',
+          x: cx,
+          y: cy - 20,
+          radius: 95,
+          color: def.color,
+          life: 0.35,
+          maxLife: 0.35,
+        });
         for (let i = 0; i < 3; i++) {
-          const ang = aimAngle + (i - 1) * 0.14;
-          const spd = 620;
+          const ang = aimAngle + (i - 1) * 0.16;
+          const spd = 560;
           const dmg = this.rollDamage(1.18);
           this.projectiles.push({
             uid: this.nextUid++,
             fromPlayer: true,
             kind: 'demon_claw',
-            x: ox,
-            y: oy + (i - 1) * 10,
+            x: p.x + Math.cos(ang) * 18,
+            y: p.y - 18 + Math.sin(ang) * 18,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
             angle: ang,
-            radius: 16,
+            radius: 18,
             damage: dmg.amount,
             isCrit: dmg.isCrit,
             color: def.color,
             life: 0.65,
             maxLife: 0.65,
             pierce: 3,
-            pullStrength: 210, // pulls enemies inward!
+            pullStrength: 180,
             hitUids: new Set(),
           });
         }
@@ -606,25 +610,25 @@ export class GameEngine {
       case 'fire_barrage': {
         sfx.thunder();
         for (let i = 0; i < 3; i++) {
-          const ang = aimAngle + (i - 1) * 0.13;
-          const spd = 560;
+          const ang = aimAngle + (i - 1) * 0.18;
+          const spd = 510;
           const dmg = this.rollDamage(1.25);
           this.projectiles.push({
             uid: this.nextUid++,
             fromPlayer: true,
             kind: 'fire_orb',
-            x: ox,
-            y: oy,
+            x: p.x + Math.cos(ang) * 18,
+            y: p.y - 18 + Math.sin(ang) * 18,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
             angle: ang,
-            radius: 14,
+            radius: 16,
             damage: dmg.amount,
             isCrit: dmg.isCrit,
             color: def.color,
             life: 0.95,
             maxLife: 0.95,
-            aoeRadius: 110,
+            aoeRadius: 115,
           });
         }
         break;
@@ -632,22 +636,34 @@ export class GameEngine {
 
       case 'sword_rain': {
         sfx.flyingSwords();
-        const cx = target ? target.x : p.x + p.facing * 200;
-        const cy = target ? target.y : p.y;
-        this.vfx.push({
-          kind: 'sword_rain',
-          x: cx,
-          y: cy,
-          radius: 175,
-          color: def.color,
-          life: 0.72,
-          maxLife: 0.72,
-        });
+        const cx = target ? target.x : p.x + Math.cos(aimAngle) * 160;
+        const cy = target ? target.y : p.y + Math.sin(aimAngle) * 160;
+        // Grand Xianxia Formation on the ground + Sword Rain + Spark hits!
+        this.vfx.push(
+          {
+            kind: 'formation',
+            x: cx,
+            y: cy,
+            radius: 185,
+            color: def.color,
+            life: 2.0,
+            maxLife: 2.0,
+          },
+          {
+            kind: 'sword_rain',
+            x: cx,
+            y: cy,
+            radius: 185,
+            color: def.color,
+            life: 0.8,
+            maxLife: 0.8,
+          }
+        );
         this.camera.shake = Math.max(this.camera.shake, 7);
         for (const e of [...this.enemies]) {
-          if (Math.abs(e.x - cx) <= 185 && Math.abs(e.y - cy) <= 170) {
-            const dmg = this.rollDamage(2.45);
-            this.damageEnemy(e, dmg.amount, dmg.isCrit, 160);
+          if (Math.hypot(e.x - cx, e.y - cy) <= 190) {
+            const dmg = this.rollDamage(2.5);
+            this.damageEnemy(e, dmg.amount, dmg.isCrit, 130);
           }
         }
         break;
@@ -655,23 +671,34 @@ export class GameEngine {
 
       case 'ice_nova': {
         sfx.thunder();
-        const radius = 185;
-        this.vfx.push({
-          kind: 'ice_nova',
-          x: p.x,
-          y: p.y,
-          radius,
-          color: def.color,
-          life: 0.65,
-          maxLife: 0.65,
-        });
+        const radius = 195;
+        this.vfx.push(
+          {
+            kind: 'formation',
+            x: p.x,
+            y: p.y,
+            radius,
+            color: '#7dd3fc',
+            life: 2.2,
+            maxLife: 2.2,
+          },
+          {
+            kind: 'ice_nova',
+            x: p.x,
+            y: p.y,
+            radius,
+            color: '#bae6fd',
+            life: 0.72,
+            maxLife: 0.72,
+          }
+        );
         this.camera.shake = Math.max(this.camera.shake, 6);
         for (const e of [...this.enemies]) {
-          if (Math.hypot(e.x - p.x, e.y - p.y) <= radius + e.width * 0.5) {
-            const dmg = this.rollDamage(1.85);
-            e.freezeTimer = 3.5; // Freeze / slow 65%!
-            this.damageEnemy(e, dmg.amount, dmg.isCrit, 220);
-            this.addFloatingText(e.x, e.y - e.height - 28, 'ĐÓNG BĂNG!', '#bae6fd', 11);
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= radius) {
+            const dmg = this.rollDamage(1.9);
+            e.freezeTimer = 3.5;
+            this.damageEnemy(e, dmg.amount, dmg.isCrit, 160);
+            this.addFloatingText(e.x, e.y - 54, 'ĐÓNG BĂNG!', '#bae6fd', 11);
           }
         }
         break;
@@ -679,15 +706,24 @@ export class GameEngine {
 
       case 'blood_thunder': {
         sfx.thunder();
-        const cx = target ? target.x : p.x + p.facing * 180;
-        const cy = target ? target.y : p.y;
-        this.camera.shake = Math.max(this.camera.shake, 9);
+        const cx = target ? target.x : p.x + Math.cos(aimAngle) * 150;
+        const cy = target ? target.y : p.y + Math.sin(aimAngle) * 150;
+        this.camera.shake = Math.max(this.camera.shake, 8);
+        this.vfx.push({
+          kind: 'formation',
+          x: cx,
+          y: cy,
+          radius: 175,
+          color: '#f43f5e',
+          life: 1.9,
+          maxLife: 1.9,
+        });
         for (let i = 0; i < 4; i++) {
-          const bx = cx + (i - 1.5) * 68;
+          const a = (i / 4) * Math.PI * 2 + 0.4;
           this.vfx.push({
             kind: 'lightning',
-            x: bx,
-            y: cy,
+            x: cx + Math.cos(a) * 65,
+            y: cy + Math.sin(a) * 40,
             radius: 75,
             color: def.color,
             life: 0.55 + i * 0.06,
@@ -695,9 +731,9 @@ export class GameEngine {
           });
         }
         for (const e of [...this.enemies]) {
-          if (Math.abs(e.x - cx) <= 185 && Math.abs(e.y - cy) <= 165) {
+          if (Math.hypot(e.x - cx, e.y - cy) <= 185) {
             const dmg = this.rollDamage(2.75);
-            this.damageEnemy(e, dmg.amount, dmg.isCrit, 240);
+            this.damageEnemy(e, dmg.amount, dmg.isCrit, 180);
           }
         }
         break;
@@ -705,41 +741,38 @@ export class GameEngine {
 
       case 'shadow_blink': {
         sfx.jump(true);
-        // Leave pixel afterimage at old spot
+        const map = this.getMap();
         this.vfx.push({
           kind: 'blink_afterimage',
           x: p.x,
           y: p.y,
           radius: 40,
           color: def.color,
-          life: 0.35,
-          maxLife: 0.35,
+          life: 0.4,
+          maxLife: 0.4,
         });
-        const map = this.getMap();
         if (target) {
-          const behindX = target.x - target.facing * 58;
-          p.x = Math.max(50, Math.min(map.width - 50, behindX));
-          p.y = target.y;
-          p.facing = target.x >= p.x ? 1 : -1;
-          p.invulnTimer = 0.45;
-          // Guaranteed massive 300% crit ambush!
+          const ang = Math.atan2(target.y - p.y, target.x - p.x);
+          p.x = Math.max(60, Math.min(map.width - 60, target.x + Math.cos(ang) * 44));
+          p.y = Math.max(90, Math.min(map.height - 80, target.y + Math.sin(ang) * 44));
+          p.dir = vectorToDir(target.x - p.x, target.y - p.y, p.dir);
+          p.invulnTimer = 0.5;
           const dmg = Math.round(this.stats.atk * 3.05 * this.stats.critMult);
-          this.damageEnemy(target, dmg, true, 260);
+          this.damageEnemy(target, dmg, true, 160);
           sfx.hit(true);
           this.vfx.push({
-            kind: 'slash',
+            kind: 'circular_slash',
             x: target.x,
-            y: target.y - 36,
-            facing: p.facing,
-            radius: 120,
+            y: target.y - 22,
+            radius: 110,
             color: def.color,
-            life: 0.22,
-            maxLife: 0.22,
+            life: 0.32,
+            maxLife: 0.32,
           });
-          this.addFloatingText(p.x, p.y - 84, 'THUẤN DI BẠO KÍCH!', def.color, 14);
+          this.addFloatingText(p.x, p.y - 60, 'THUẤN DI BẠO KÍCH!', def.color, 13);
         } else {
-          p.x = Math.max(50, Math.min(map.width - 50, p.x + p.facing * 240));
-          p.invulnTimer = 0.4;
+          p.x = Math.max(60, Math.min(map.width - 60, p.x + Math.cos(aimAngle) * 200));
+          p.y = Math.max(90, Math.min(map.height - 80, p.y + Math.sin(aimAngle) * 200));
         }
         break;
       }
@@ -748,21 +781,22 @@ export class GameEngine {
         sfx.thunder();
         const map = this.getMap();
         this.camera.shake = Math.max(this.camera.shake, 8);
-        for (let i = 1; i <= 5; i++) {
-          const sx = Math.max(50, Math.min(map.width - 50, p.x + p.facing * i * 68));
+        for (let i = 1; i <= 4; i++) {
+          const sx = Math.max(60, Math.min(map.width - 60, p.x + Math.cos(aimAngle) * i * 72));
+          const sy = Math.max(90, Math.min(map.height - 80, p.y + Math.sin(aimAngle) * i * 72));
           this.vfx.push({
             kind: 'lava_spike',
             x: sx,
-            y: map.groundY,
-            radius: 96 + (i % 2) * 26,
+            y: sy,
+            radius: 85,
             color: def.color,
-            life: 0.58 + i * 0.05,
-            maxLife: 0.58 + i * 0.05,
+            life: 0.65 + i * 0.05,
+            maxLife: 0.65 + i * 0.05,
           });
           for (const e of [...this.enemies]) {
-            if (Math.abs(e.x - sx) <= 46 && Math.abs(e.y - map.groundY) <= 125) {
-              const dmg = this.rollDamage(1.75);
-              this.damageEnemy(e, dmg.amount, dmg.isCrit, 180);
+            if (Math.hypot(e.x - sx, e.y - sy) <= 78) {
+              const dmg = this.rollDamage(1.85);
+              this.damageEnemy(e, dmg.amount, dmg.isCrit, 140);
             }
           }
         }
@@ -771,19 +805,30 @@ export class GameEngine {
 
       case 'fox_tornado': {
         sfx.ascend();
-        const cx = target ? target.x : p.x + p.facing * 150;
-        const cy = target ? target.y : p.y;
-        this.vfx.push({
-          kind: 'tornado',
-          x: cx,
-          y: cy,
-          radius: 125,
-          color: def.color,
-          life: 3.4,
-          maxLife: 3.4,
-          tickTimer: 0,
-          damagePerTick: 0.72,
-        });
+        const cx = target ? target.x : p.x + Math.cos(aimAngle) * 140;
+        const cy = target ? target.y : p.y + Math.sin(aimAngle) * 140;
+        this.vfx.push(
+          {
+            kind: 'formation',
+            x: cx,
+            y: cy,
+            radius: 145,
+            color: def.color,
+            life: 3.4,
+            maxLife: 3.4,
+          },
+          {
+            kind: 'tornado',
+            x: cx,
+            y: cy,
+            radius: 135,
+            color: def.color,
+            life: 3.4,
+            maxLife: 3.4,
+            tickTimer: 0,
+            damagePerTick: 0.75,
+          }
+        );
         break;
       }
 
@@ -792,23 +837,34 @@ export class GameEngine {
         p.ascendTimer = 12;
         p.ascendTick = 0;
         this.recalcStats(false);
-        this.camera.shake = Math.max(this.camera.shake, 9);
-        this.spawnBurst(p.x, p.y - 40, def.color, 28, 250);
-        this.addFloatingText(p.x, p.y - 96, def.name.toUpperCase() + '!', def.color, 18);
+        this.camera.shake = Math.max(this.camera.shake, 8);
+        this.vfx.push({
+          kind: 'formation',
+          x: p.x,
+          y: p.y,
+          radius: 160,
+          color: def.color,
+          life: 2.2,
+          maxLife: 2.2,
+        });
+        this.addFloatingText(p.x, p.y - 68, def.name.toUpperCase() + '!', def.color, 16);
         break;
       }
     }
   }
 
-  private performSwordCombo(): void {
+  private performBasicCombo(): void {
     const p = this.player;
     const target = this.getTargetEnemy();
+    let aimAngle = p.dir === 0 ? Math.PI / 2 : p.dir === 1 ? -Math.PI / 2 : p.dir === 2 ? Math.PI : 0;
     if (target && Math.hypot(target.x - p.x, target.y - p.y) < 380) {
+      aimAngle = Math.atan2(target.y - p.y, target.x - p.x);
+      p.dir = vectorToDir(target.x - p.x, target.y - p.y, p.dir);
       p.facing = target.x >= p.x ? 1 : -1;
     }
 
-    p.attackTimer = 0.35 / this.stats.attackSpeed;
-    p.attackAnimTimer = 0.24;
+    p.attackTimer = 0.34 / this.stats.attackSpeed;
+    p.attackAnimTimer = 0.22;
     p.comboResetTimer = 1.1;
 
     const step = p.comboStep;
@@ -816,58 +872,48 @@ export class GameEngine {
     sfx.slash(step);
 
     const glow = this.getEquippedWeaponColor();
-    const reach = step === 2 ? 130 : 100;
+    const reach = step === 2 ? 120 : 95;
     this.vfx.push({
-      kind: 'slash',
-      x: p.x + p.facing * 24,
-      y: p.y - 42,
-      facing: p.facing,
+      kind: step === 2 ? 'circular_slash' : 'slash',
+      x: p.x + Math.cos(aimAngle) * (step === 2 ? 0 : 38),
+      y: p.y - 22 + Math.sin(aimAngle) * (step === 2 ? 0 : 38),
+      angle: aimAngle,
       radius: reach,
-      color: step === 2 ? '#fde047' : glow,
-      life: 0.16,
-      maxLife: 0.16,
+      color: glow,
+      life: 0.22,
+      maxLife: 0.22,
     });
 
     let hitMelee = false;
     const mult = step === 2 ? 1.48 : step === 1 ? 1.12 : 1.0;
     for (const e of [...this.enemies]) {
-      const dx = e.x - p.x;
-      const dy = e.y - p.y;
-      const inFront = step === 2 ? Math.abs(dx) < reach : dx * p.facing > -26 && Math.abs(dx) < reach;
-      if (inFront && Math.abs(dy) < 96) {
+      const dist = Math.hypot(e.x - p.x, e.y - p.y);
+      if (dist <= reach) {
         hitMelee = true;
         const dmg = this.rollDamage(mult);
-        this.damageEnemy(e, dmg.amount, dmg.isCrit, step === 2 ? 230 : 120);
+        this.damageEnemy(e, dmg.amount, dmg.isCrit, step === 2 ? 170 : 95);
         sfx.hit(dmg.isCrit);
       }
     }
 
     if (step === 2 || !hitMelee) {
-      const ox = p.x + p.facing * 24;
-      const oy = p.y - 42;
-      const ang =
-        target && Math.hypot(target.x - p.x, target.y - p.y) < 470
-          ? Math.atan2(target.y - target.height * 0.5 - oy, target.x - ox)
-          : p.facing === 1
-            ? 0
-            : Math.PI;
-      const spd = 640;
-      const dmg = this.rollDamage(step === 2 ? 1.18 : 0.74);
+      const spd = 590;
+      const dmg = this.rollDamage(step === 2 ? 1.18 : 0.78);
       this.projectiles.push({
         uid: this.nextUid++,
         fromPlayer: true,
         kind: 'sword_qi',
-        x: ox,
-        y: oy,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        angle: ang,
-        radius: 12,
+        x: p.x + Math.cos(aimAngle) * 20,
+        y: p.y - 20 + Math.sin(aimAngle) * 20,
+        vx: Math.cos(aimAngle) * spd,
+        vy: Math.sin(aimAngle) * spd,
+        angle: aimAngle,
+        radius: 14,
         damage: dmg.amount,
         isCrit: dmg.isCrit,
-        color: step === 2 ? '#fde047' : glow,
-        life: 0.44,
-        maxLife: 0.44,
+        color: glow,
+        life: 0.45,
+        maxLife: 0.45,
         pierce: 2,
         hitUids: new Set(),
       });
@@ -895,8 +941,6 @@ export class GameEngine {
     this.time += cdt;
     if (this.paused || !this.loggedIn) return;
 
-    this.dropThroughTimer = Math.max(0, this.dropThroughTimer - cdt);
-
     const wasAscended = this.player.ascendTimer > 0;
     this.updatePlayer(cdt);
     if (wasAscended && this.player.ascendTimer <= 0) {
@@ -911,11 +955,9 @@ export class GameEngine {
     const map = this.getMap();
     this.spawnTimer -= cdt;
     if (this.spawnTimer <= 0) {
-      this.spawnTimer = 1.85;
+      this.spawnTimer = 1.8;
       const normalCount = this.enemies.filter((e) => !e.isBoss).length;
-      if (normalCount < 10) {
-        this.spawnMapEnemy(map, false);
-      }
+      if (normalCount < 13) this.spawnMapEnemy(map, false);
     }
 
     this.saveTimer += cdt;
@@ -924,11 +966,14 @@ export class GameEngine {
       this.saveNow();
     }
 
-    const targetCamX = this.player.x;
-    const targetCamY = this.player.y - 115;
-    this.camera.x += (targetCamX - this.camera.x) * Math.min(1, cdt * 7.5);
-    this.camera.y += (targetCamY - this.camera.y) * Math.min(1, cdt * 6);
+    this.camera.x += (this.player.x - this.camera.x) * Math.min(1, cdt * 8);
+    this.camera.y += (this.player.y - this.camera.y) * Math.min(1, cdt * 8);
     this.camera.shake = Math.max(0, this.camera.shake - cdt * 26);
+  }
+
+  private isInSafeZone(x: number, y: number): boolean {
+    const sz = this.getMap().safeZone;
+    return Boolean(sz && Math.hypot(x - sz.x, y - sz.y) <= sz.r);
   }
 
   private updatePlayer(dt: number): void {
@@ -951,89 +996,70 @@ export class GameEngine {
       p.skillCooldowns[k] = Math.max(0, p.skillCooldowns[k] - dt);
     }
 
-    let moveX = 0;
-    let moveY = 0;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveX += 1;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveY -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveY += 1;
+    let ix = 0;
+    let iy = 0;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
 
-    if (p.autoFarm && moveX === 0 && moveY === 0) {
-      this.runAutoFarmStep(dt);
+    if (p.autoFarm && ix === 0 && iy === 0) {
+      this.runAutoFarmStep();
     } else {
-      if (moveX !== 0 || moveY !== 0) p.meditating = false;
-      if (p.meditating) {
-        p.vx *= 0.8;
-      } else {
-        if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
-        p.vx = moveX * this.stats.moveSpeed;
+      if (ix !== 0 || iy !== 0) {
+        p.meditating = false;
+        const len = Math.hypot(ix, iy);
+        ix /= len;
+        iy /= len;
+        p.dir = vectorToDir(ix, iy, p.dir);
+        if (ix !== 0) p.facing = ix > 0 ? 1 : -1;
       }
 
-      if (p.flying) {
-        p.vy = moveY * this.stats.moveSpeed * 0.92;
-        if (moveY === 0) p.vy = Math.sin(this.time * 4) * 14;
-        p.mp = Math.max(0, p.mp - 3.0 * dt);
-        if (p.mp <= 0.5) p.flying = false;
-        if (Math.random() < 0.4) {
-          this.particles.push({
-            x: p.x - p.facing * 18,
-            y: p.y + 1,
-            vx: -p.vx * 0.25,
-            vy: 12,
-            size: 4,
-            color: this.getEquippedWeaponColor(),
-            life: 0.22,
-            maxLife: 0.22,
-          });
-        }
-      } else {
-        p.vy += GRAVITY * dt;
-      }
+      const speedMult = p.flying ? 1.4 : 1.0;
+      p.vx = p.meditating ? 0 : ix * this.stats.moveSpeed * speedMult;
+      p.vy = p.meditating ? 0 : iy * this.stats.moveSpeed * speedMult;
 
       if ((this.keys.has('Digit1') || this.keys.has('KeyJ')) && p.attackTimer <= 0 && !p.meditating) {
-        this.performSwordCombo();
+        this.performBasicCombo();
       }
     }
 
-    const prevY = p.y;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
-    p.x = Math.max(40, Math.min(map.width - 40, p.x));
-    p.y = Math.max(95, p.y);
-    p.onGround = false;
+    p.x = Math.max(48, Math.min(map.width - 48, p.x));
+    p.y = Math.max(96, Math.min(map.height - 60, p.y));
 
-    if (p.y >= map.groundY) {
-      p.y = map.groundY;
-      p.vy = 0;
-      p.onGround = true;
-      if (moveY >= 0) p.flying = false;
-    }
-
-    if (!p.flying && p.vy >= 0 && this.dropThroughTimer <= 0) {
-      for (const plat of map.platforms) {
-        const withinX = p.x >= plat.x - 14 && p.x <= plat.x + plat.w + 14;
-        if (withinX && prevY <= plat.y + 8 && p.y >= plat.y) {
-          p.y = plat.y;
-          p.vy = 0;
-          p.onGround = true;
-          break;
+    // Collide with solid trees/buildings only when NOT sword-flying!
+    if (!p.flying) {
+      for (const prop of map.props) {
+        if (!prop.solidRadius) continue;
+        const dx = p.x - prop.x;
+        const dy = p.y - prop.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = prop.solidRadius + 14;
+        if (dist > 0 && dist < minDist) {
+          const push = minDist - dist;
+          p.x += (dx / dist) * push;
+          p.y += (dy / dist) * push;
         }
       }
+    } else {
+      p.mp = Math.max(0, p.mp - 2.6 * dt);
+      if (p.mp <= 0.5) p.flying = false;
     }
 
-    if (Math.abs(p.vx) > 20 && p.onGround) {
-      p.walkCycle += dt * 11;
+    if (Math.hypot(p.vx, p.vy) > 15) {
+      p.walkCycle += dt * 9;
     }
 
-    const inSafe = map.safeZoneMaxX !== undefined && p.x <= map.safeZoneMaxX;
+    const inSafe = this.isInSafeZone(p.x, p.y);
     if (p.meditating) {
       p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.maxHp * 0.14 * dt);
       p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.22 * this.stats.mpRegenMult * dt);
-      // Ma Đạo meditation siphons slight HP from nearby enemies
       if (p.path === 'ma' && Math.random() < dt * 2.2) {
         for (const e of [...this.enemies]) {
-          if (Math.hypot(e.x - p.x, e.y - p.y) < 170) {
+          if (Math.hypot(e.x - p.x, e.y - p.y) < 180) {
             this.damageEnemy(e, Math.round(this.stats.atk * 0.45), false, 0);
             p.hp = Math.min(this.stats.maxHp, p.hp + Math.round(this.stats.maxHp * 0.03));
           }
@@ -1053,28 +1079,28 @@ export class GameEngine {
       if (p.ascendTick <= 0) {
         p.ascendTick = 0.42;
         for (const e of [...this.enemies]) {
-          if (Math.hypot(e.x - p.x, e.y - p.y) < 175) {
+          if (Math.hypot(e.x - p.x, e.y - p.y) < 180) {
             const dmg = this.rollDamage(0.65);
-            this.damageEnemy(e, dmg.amount, dmg.isCrit, 80);
+            this.damageEnemy(e, dmg.amount, dmg.isCrit, 60);
           }
         }
       }
     }
   }
 
-  private runAutoFarmStep(dt: number): void {
+  private runAutoFarmStep(): void {
     const p = this.player;
     if (p.hp < this.stats.maxHp * 0.35 && p.elixirs > 0) this.useElixir();
     if ((p.mp < this.stats.maxMp * 0.2 || p.hp < this.stats.maxHp * 0.4) && !p.meditating) {
-      const closestDist = this.enemies.reduce(
-        (min, e) => Math.min(min, Math.hypot(e.x - p.x, e.y - p.y)),
+      const closest = this.enemies.reduce(
+        (m, e) => Math.min(m, Math.hypot(e.x - p.x, e.y - p.y)),
         Infinity
       );
-      if (closestDist > 180) p.meditating = true;
+      if (closest > 170) p.meditating = true;
     }
     if (p.meditating) {
       p.vx = 0;
-      p.vy = p.flying ? 0 : p.vy + GRAVITY * dt;
+      p.vy = 0;
       if (p.hp >= this.stats.maxHp * 0.85 && p.mp >= this.stats.maxMp * 0.85) p.meditating = false;
       return;
     }
@@ -1082,31 +1108,35 @@ export class GameEngine {
     const target = this.getTargetEnemy();
     if (!target) {
       p.vx = 0;
-      p.vy = p.flying ? 0 : p.vy + GRAVITY * dt;
+      p.vy = 0;
       return;
     }
 
     const dx = target.x - p.x;
     const dy = target.y - p.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(dx, dy) || 1;
+    p.dir = vectorToDir(dx, dy, p.dir);
     p.facing = dx >= 0 ? 1 : -1;
 
-    if (dy < -75 && p.mp > 12) p.flying = true;
-    else if (dy > 40 && p.flying) p.flying = false;
-
-    p.vx = Math.abs(dx) > 84 ? Math.sign(dx) * this.stats.moveSpeed * 0.92 : 0;
-    p.vy = p.flying ? (Math.abs(dy) > 24 ? Math.sign(dy) * this.stats.moveSpeed * 0.8 : 0) : p.vy + GRAVITY * dt;
+    if (dist > 80) {
+      const spd = this.stats.moveSpeed * (p.flying ? 1.3 : 0.95);
+      p.vx = (dx / dist) * spd;
+      p.vy = (dy / dist) * spd;
+    } else {
+      p.vx = 0;
+      p.vy = 0;
+    }
 
     if (p.realmIndex >= 3 && p.skillCooldowns[6] <= 0 && p.mp >= 46 && p.ascendTimer <= 0) {
       this.castSkill(6);
-    } else if (p.realmIndex >= 2 && p.skillCooldowns[5] <= 0 && p.mp >= 34 && dist < 320) {
+    } else if (p.realmIndex >= 2 && p.skillCooldowns[5] <= 0 && p.mp >= 34 && dist < 300) {
       this.castSkill(5);
-    } else if (p.realmIndex >= 1 && p.skillCooldowns[4] <= 0 && p.mp >= 32 && dist < 350) {
+    } else if (p.realmIndex >= 1 && p.skillCooldowns[4] <= 0 && p.mp >= 32 && dist < 320) {
       this.castSkill(4);
-    } else if (p.skillCooldowns[2] <= 0 && p.mp >= 18 && dist < 430) {
+    } else if (p.skillCooldowns[2] <= 0 && p.mp >= 18 && dist < 380) {
       this.castSkill(2);
-    } else if (p.attackTimer <= 0 && dist < 245) {
-      this.performSwordCombo();
+    } else if (p.attackTimer <= 0 && dist < 240) {
+      this.performBasicCombo();
     }
   }
 
@@ -1117,8 +1147,12 @@ export class GameEngine {
     this.player.targetEnemyUid = enemy.uid;
 
     if (knockback !== 0) {
-      const dir = enemy.x >= this.player.x ? 1 : -1;
-      enemy.knockVx += dir * knockback * (enemy.isBoss ? 0.2 : 1);
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const mult = enemy.isBoss ? 0.2 : 1;
+      enemy.x += (dx / d) * knockback * 0.08 * mult;
+      enemy.y += (dy / d) * knockback * 0.08 * mult;
     }
 
     const hitGain = Math.max(1, Math.round(enemy.tuVi * 0.05));
@@ -1130,16 +1164,14 @@ export class GameEngine {
     }
 
     this.addFloatingText(
-      enemy.x + (Math.random() - 0.5) * 20,
-      enemy.y - enemy.height - 10,
+      enemy.x + (Math.random() - 0.5) * 18,
+      enemy.y - enemy.height - 6,
       isCrit ? `${finalDmg}!` : `${finalDmg}`,
-      isCrit ? '#fde047' : '#ffffff',
-      isCrit ? 18 : 13
+      isCrit ? '#fde047' : '#ff4d4d',
+      isCrit ? 18 : 14
     );
 
-    if (isCrit) this.camera.shake = Math.max(this.camera.shake, 4.5);
-    this.spawnBurst(enemy.x, enemy.y - enemy.height * 0.5, isCrit ? '#fde047' : enemy.color, isCrit ? 8 : 4, 150);
-
+    if (isCrit) this.camera.shake = Math.max(this.camera.shake, 4);
     if (enemy.hp <= 0) this.onEnemyKilled(enemy);
   }
 
@@ -1156,19 +1188,13 @@ export class GameEngine {
 
     if (enemy.isBoss) {
       p.bossKills += 1;
-      this.camera.shake = 12;
+      this.camera.shake = 10;
       this.callbacks.onToast(`Trảm diệt ${enemy.name}! Nhận mưa Linh Thạch & Tu Vi!`, 'gold');
     } else {
       p.killsSinceBoss += 1;
     }
 
-    this.addFloatingText(
-      enemy.x,
-      enemy.y - enemy.height - 26,
-      `+${enemy.tuVi} Tu Vi · +${enemy.tiemNang} TN`,
-      '#e5c985',
-      11
-    );
+    this.addFloatingText(enemy.x, enemy.y - enemy.height - 20, `+${enemy.tuVi} Tu Vi`, '#e5c985', 11);
 
     if (this.canBreakthrough() && p.tuVi - enemy.tuVi < getRealm(p.realmIndex).tuViRequired) {
       this.callbacks.onToast('Tu Vi đã viên mãn! Bấm C để Độ Kiếp Đột Phá Cảnh Giới!', 'realm');
@@ -1177,32 +1203,42 @@ export class GameEngine {
     const count = enemy.isBoss ? 8 : 2;
     const each = Math.max(1, Math.round(enemy.spiritStones / count));
     for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 65 + Math.random() * 80;
       this.loot.push({
         uid: this.nextUid++,
         x: enemy.x,
-        y: enemy.y - 24,
-        vx: (Math.random() - 0.5) * 190,
-        vy: -180 - Math.random() * 140,
+        y: enemy.y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
         kind: 'stone',
         value: each,
         life: 25,
       });
     }
 
-    if (enemy.isBoss || Math.random() < 0.2) {
+    if (enemy.isBoss || Math.random() < 0.22) {
       this.loot.push({
         uid: this.nextUid++,
         x: enemy.x,
-        y: enemy.y - 28,
-        vx: (Math.random() - 0.5) * 120,
-        vy: -220,
+        y: enemy.y,
+        vx: (Math.random() - 0.5) * 90,
+        vy: (Math.random() - 0.5) * 90,
         kind: enemy.isBoss ? 'elixir' : 'qi_orb',
         value: enemy.isBoss ? 2 : 0.2,
         life: 25,
       });
     }
 
-    this.spawnBurst(enemy.x, enemy.y - enemy.height * 0.5, enemy.color, enemy.isBoss ? 24 : 10, 210);
+    this.vfx.push({
+      kind: 'explosion',
+      x: enemy.x,
+      y: enemy.y - 18,
+      radius: enemy.isBoss ? 110 : 52,
+      color: enemy.color,
+      life: 0.42,
+      maxLife: 0.42,
+    });
 
     const hasBoss = this.enemies.some((e) => e.isBoss);
     if (!hasBoss && p.killsSinceBoss >= BOSS_KILL_THRESHOLD) {
@@ -1214,9 +1250,8 @@ export class GameEngine {
 
   private damagePlayer(rawDmg: number): void {
     const p = this.player;
-    const map = this.getMap();
     if (p.invulnTimer > 0) return;
-    if (map.safeZoneMaxX !== undefined && p.x <= map.safeZoneMaxX) return;
+    if (this.isInSafeZone(p.x, p.y)) return;
 
     let dmg = Math.max(1, Math.round(rawDmg - this.stats.def * 0.65));
     if (p.shieldTimer > 0) dmg = Math.max(1, Math.round(dmg * 0.6));
@@ -1227,13 +1262,12 @@ export class GameEngine {
     p.meditating = false;
     this.camera.shake = Math.max(this.camera.shake, 5);
     sfx.hurt();
-    this.addFloatingText(p.x, p.y - 78, `-${dmg}`, '#f87171', 14);
-    this.spawnBurst(p.x, p.y - 36, '#f87171', 6, 130);
+    this.addFloatingText(p.x, p.y - 54, `-${dmg}`, '#f87171', 14);
 
     if (p.hp <= 0) {
       const lost = Math.min(p.spiritStones, Math.floor(p.spiritStones * 0.1));
       p.spiritStones -= lost;
-      this.loadMap('thanhvan', 350, MAPS.thanhvan.groundY);
+      this.loadMap('thanhvan', 380, 650);
       p.hp = this.stats.maxHp;
       p.mp = this.stats.maxMp;
       p.invulnTimer = 1.5;
@@ -1250,52 +1284,49 @@ export class GameEngine {
   private updateEnemies(dt: number): void {
     const p = this.player;
     const map = this.getMap();
-    const playerInSafe = map.safeZoneMaxX !== undefined && p.x <= map.safeZoneMaxX;
-    const minEnemyX = (map.safeZoneMaxX ?? 120) + 50;
+    const playerInSafe = this.isInSafeZone(p.x, p.y);
 
     for (const e of this.enemies) {
       e.animTime += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.freezeTimer = Math.max(0, e.freezeTimer - dt);
       e.attackTimer = Math.max(0, e.attackTimer - dt);
-      e.knockVx *= Math.pow(0.002, dt);
 
       const speedMult = e.freezeTimer > 0 ? 0.35 : 1;
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const aggroRange = e.isBoss ? 720 : 420;
+      const aggroRange = e.isBoss ? 560 : 340;
 
       if (!playerInSafe && dist < aggroRange) {
+        e.dir = vectorToDir(dx, dy, e.dir);
         e.facing = dx >= 0 ? 1 : -1;
-        e.vx = Math.abs(dx) > e.attackRange * 0.78 ? Math.sign(dx) * e.speed * speedMult : 0;
-
-        if (e.flying) {
-          const desiredY = Math.min(map.groundY - 60, Math.max(180, p.y - 45));
-          e.vy = (desiredY - e.y) * 2.2 * speedMult;
+        if (dist > e.attackRange * 0.8) {
+          e.vx = (dx / dist) * e.speed * speedMult;
+          e.vy = (dy / dist) * e.speed * speedMult;
         } else {
-          e.vy += GRAVITY * dt;
+          e.vx = 0;
+          e.vy = 0;
         }
 
-        if (dist <= e.attackRange + 24 && e.attackTimer <= 0) {
+        if (dist <= e.attackRange + 22 && e.attackTimer <= 0) {
           e.attackTimer = e.attackCooldown * (e.freezeTimer > 0 ? 1.5 : 1);
           if (e.ranged) {
-            const oy = e.y - e.height * 0.5;
-            const ang = Math.atan2(p.y - 42 - oy, p.x - e.x);
+            const ang = Math.atan2(dy, dx);
             const shots = e.isBoss ? 3 : 1;
             for (let s = 0; s < shots; s++) {
-              const spread = shots === 1 ? 0 : (s - 1) * 0.22;
-              const spd = e.isBoss ? 380 : 320;
+              const spread = shots === 1 ? 0 : (s - 1) * 0.25;
+              const spd = e.isBoss ? 330 : 280;
               this.projectiles.push({
                 uid: this.nextUid++,
                 fromPlayer: false,
                 kind: e.isBoss ? 'boss_flame' : 'enemy_orb',
                 x: e.x,
-                y: oy,
+                y: e.y - 22,
                 vx: Math.cos(ang + spread) * spd,
                 vy: Math.sin(ang + spread) * spd,
                 angle: ang + spread,
-                radius: e.isBoss ? 11 : 7,
+                radius: e.isBoss ? 12 : 8,
                 damage: e.atk,
                 color: e.isBoss ? '#f97316' : '#c084fc',
                 life: 2.2,
@@ -1309,31 +1340,49 @@ export class GameEngine {
       } else {
         e.patrolTimer -= dt;
         if (e.patrolTimer <= 0) {
-          e.patrolTimer = 1.8 + Math.random() * 2.2;
-          e.patrolDir = Math.random() < 0.5 ? -1 : 1;
+          e.patrolTimer = 1.6 + Math.random() * 2.2;
+          const a = Math.random() * Math.PI * 2;
+          e.vx = Math.cos(a) * e.speed * 0.35 * speedMult;
+          e.vy = Math.sin(a) * e.speed * 0.35 * speedMult;
+          e.dir = vectorToDir(e.vx, e.vy, e.dir);
         }
-        e.facing = e.patrolDir;
-        e.vx = e.patrolDir * e.speed * 0.35 * speedMult;
-        e.vy = e.flying ? Math.sin(this.time * 2.5 + e.uid) * 35 : e.vy + GRAVITY * dt;
       }
 
-      e.x += (e.vx + e.knockVx) * dt;
+      e.x += e.vx * dt;
       e.y += e.vy * dt;
 
-      if (e.x < minEnemyX) {
-        e.x = minEnemyX;
-        e.patrolDir = 1;
+      // Push enemies out of safe zone
+      if (map.safeZone) {
+        const sx = e.x - map.safeZone.x;
+        const sy = e.y - map.safeZone.y;
+        const sd = Math.hypot(sx, sy) || 1;
+        const minSafe = map.safeZone.r + 36;
+        if (sd < minSafe) {
+          e.x = map.safeZone.x + (sx / sd) * minSafe;
+          e.y = map.safeZone.y + (sy / sd) * minSafe;
+        }
       }
-      if (e.x > map.width - 70) {
-        e.x = map.width - 70;
-        e.patrolDir = -1;
-      }
-      if (!e.flying && e.y >= map.groundY) {
-        e.y = map.groundY;
-        e.vy = 0;
-      }
-      if (e.flying) {
-        e.y = Math.max(150, Math.min(map.groundY - 50, e.y));
+
+      e.x = Math.max(60, Math.min(map.width - 60, e.x));
+      e.y = Math.max(100, Math.min(map.height - 70, e.y));
+    }
+
+    // Soft enemy separation
+    for (let i = 0; i < this.enemies.length; i++) {
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        const a = this.enemies[i];
+        const b = this.enemies[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const minD = 38;
+        if (d > 0 && d < minD) {
+          const push = (minD - d) * 0.5;
+          a.x -= (dx / d) * push;
+          a.y -= (dy / d) * push;
+          b.x += (dx / d) * push;
+          b.y += (dy / d) * push;
+        }
       }
     }
   }
@@ -1348,33 +1397,18 @@ export class GameEngine {
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
 
-      if (proj.life <= 0 || proj.x < 0 || proj.x > map.width) {
+      if (proj.life <= 0 || proj.x < 0 || proj.x > map.width || proj.y < 0 || proj.y > map.height) {
         this.projectiles.splice(i, 1);
         continue;
       }
 
       if (proj.fromPlayer) {
-        if (Math.random() < 0.5) {
-          this.particles.push({
-            x: proj.x,
-            y: proj.y,
-            vx: -proj.vx * 0.08,
-            vy: -proj.vy * 0.08,
-            size: 4,
-            color: proj.color,
-            life: 0.16,
-            maxLife: 0.16,
-          });
-        }
         let removed = false;
         for (const e of [...this.enemies]) {
           if (proj.hitUids?.has(e.uid)) continue;
-          const ey = e.y - e.height * 0.5;
-          if (Math.hypot(e.x - proj.x, ey - proj.y) <= proj.radius + Math.max(e.width, e.height) * 0.45) {
+          if (Math.hypot(e.x - proj.x, e.y - 20 - proj.y) <= proj.radius + Math.max(e.width, e.height) * 0.42) {
             proj.hitUids?.add(e.uid);
-
             if (proj.aoeRadius) {
-              // Fireball explosion AOE!
               sfx.thunder();
               this.vfx.push({
                 kind: 'explosion',
@@ -1382,20 +1416,19 @@ export class GameEngine {
                 y: proj.y,
                 radius: proj.aoeRadius,
                 color: proj.color,
-                life: 0.28,
-                maxLife: 0.28,
+                life: 0.45,
+                maxLife: 0.45,
               });
               for (const foe of [...this.enemies]) {
-                if (Math.hypot(foe.x - proj.x, foe.y - foe.height * 0.5 - proj.y) <= proj.aoeRadius) {
-                  this.damageEnemy(foe, proj.damage, Boolean(proj.isCrit), 150);
+                if (Math.hypot(foe.x - proj.x, foe.y - 20 - proj.y) <= proj.aoeRadius) {
+                  this.damageEnemy(foe, proj.damage, Boolean(proj.isCrit), 120);
                 }
               }
               this.projectiles.splice(i, 1);
               removed = true;
               break;
             }
-
-            const kb = proj.pullStrength ? -proj.pullStrength : 110;
+            const kb = proj.pullStrength ? -proj.pullStrength : 90;
             this.damageEnemy(e, proj.damage, Boolean(proj.isCrit), kb);
             sfx.hit(Boolean(proj.isCrit));
 
@@ -1415,11 +1448,11 @@ export class GameEngine {
         }
         if (removed) continue;
       } else {
-        if (map.safeZoneMaxX !== undefined && proj.x <= map.safeZoneMaxX) {
+        if (this.isInSafeZone(proj.x, proj.y)) {
           this.projectiles.splice(i, 1);
           continue;
         }
-        if (Math.hypot(p.x - proj.x, p.y - 40 - proj.y) <= proj.radius + 22) {
+        if (Math.hypot(p.x - proj.x, p.y - 20 - proj.y) <= proj.radius + 18) {
           this.damagePlayer(proj.damage);
           this.projectiles.splice(i, 1);
         }
@@ -1429,8 +1462,6 @@ export class GameEngine {
 
   private updateLoot(dt: number): void {
     const p = this.player;
-    const map = this.getMap();
-
     for (let i = this.loot.length - 1; i >= 0; i--) {
       const drop = this.loot[i];
       drop.life -= dt;
@@ -1439,39 +1470,34 @@ export class GameEngine {
         continue;
       }
 
-      drop.vy += GRAVITY * 0.65 * dt;
+      drop.vx *= Math.pow(0.03, dt);
+      drop.vy *= Math.pow(0.03, dt);
       drop.x += drop.vx * dt;
       drop.y += drop.vy * dt;
-      drop.vx *= Math.pow(0.08, dt);
-
-      if (drop.y >= map.groundY - 8) {
-        drop.y = map.groundY - 8;
-        drop.vy = 0;
-      }
 
       const dx = p.x - drop.x;
-      const dy = p.y - 34 - drop.y;
+      const dy = p.y - drop.y;
       const dist = Math.hypot(dx, dy) || 1;
-      if (dist < 185) {
-        drop.x += (dx / dist) * 440 * dt;
-        drop.y += (dy / dist) * 440 * dt;
+      if (dist < 175) {
+        drop.x += (dx / dist) * 420 * dt;
+        drop.y += (dy / dist) * 420 * dt;
       }
 
-      if (dist < 36) {
+      if (dist < 30) {
         if (drop.kind === 'stone') {
           p.spiritStones += drop.value;
           sfx.coin();
-          this.addFloatingText(p.x, p.y - 72, `+${drop.value} Linh Thạch`, '#fde047', 11);
+          this.addFloatingText(p.x, p.y - 52, `+${drop.value} Linh Thạch`, '#fde047', 11);
         } else if (drop.kind === 'elixir') {
           p.elixirs += drop.value;
           sfx.elixir();
-          this.addFloatingText(p.x, p.y - 72, `+${drop.value} Linh Đan`, '#4ade80', 13);
+          this.addFloatingText(p.x, p.y - 52, `+${drop.value} Linh Đan`, '#4ade80', 12);
         } else {
           const heal = Math.round(this.stats.maxHp * drop.value);
           p.hp = Math.min(this.stats.maxHp, p.hp + heal);
           p.mp = Math.min(this.stats.maxMp, p.mp + Math.round(this.stats.maxMp * drop.value));
           sfx.elixir();
-          this.addFloatingText(p.x, p.y - 72, `+${heal} HP/MP`, '#56d6b0', 11);
+          this.addFloatingText(p.x, p.y - 52, `+${heal} HP/MP`, '#56d6b0', 11);
         }
         this.loot.splice(i, 1);
         this.callbacks.onUiDirty();
@@ -1492,24 +1518,22 @@ export class GameEngine {
       pt.life -= dt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      if (pt.gravity) pt.vy += pt.gravity * dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
     }
 
     for (let i = this.vfx.length - 1; i >= 0; i--) {
       const fx = this.vfx[i];
       fx.life -= dt;
-      // Active Tornado multi-hit DoT
       if (fx.kind === 'tornado' && fx.damagePerTick) {
         fx.tickTimer = (fx.tickTimer ?? 0) - dt;
         if (fx.tickTimer <= 0) {
           fx.tickTimer = 0.32;
           for (const e of [...this.enemies]) {
-            if (Math.abs(e.x - fx.x) <= fx.radius && Math.abs(e.y - fx.y) <= 165) {
+            if (Math.hypot(e.x - fx.x, e.y - fx.y) <= fx.radius) {
               const dmg = this.rollDamage(fx.damagePerTick);
               this.damageEnemy(e, dmg.amount, dmg.isCrit, 0);
-              // Pull slightly toward cyclone center
               e.x += (fx.x - e.x) * 0.14;
+              e.y += (fx.y - e.y) * 0.14;
             }
           }
         }
@@ -1523,13 +1547,13 @@ export class GameEngine {
     const tpl = ENEMY_TEMPLATES[id];
     if (!tpl) return;
 
-    const minX = (map.safeZoneMaxX ?? 180) + 120;
-    const maxX = map.width - 180;
-    let x = minX + Math.random() * (maxX - minX);
-    if (!initial && Math.abs(x - this.player.x) < 280) {
-      x = Math.min(maxX, Math.max(minX, this.player.x + (Math.random() < 0.5 ? 420 : -420)));
+    let x = 140 + Math.random() * (map.width - 280);
+    let y = 140 + Math.random() * (map.height - 260);
+    if (map.safeZone && Math.hypot(x - map.safeZone.x, y - map.safeZone.y) < map.safeZone.r + 120) {
+      x = map.safeZone.x + map.safeZone.r + 220 + Math.random() * 650;
     }
-    const y = tpl.flying ? map.groundY - 140 - Math.random() * 140 : map.groundY;
+    if (!initial && Math.hypot(x - this.player.x, y - this.player.y) < 260) return;
+
     const realmScale = map.id === 'hanphach' && this.player.realmIndex >= 10 ? 1 + (this.player.realmIndex - 9) * 0.45 : 1;
     this.enemies.push(this.instantiateEnemy(tpl, x, y, realmScale));
   }
@@ -1540,9 +1564,11 @@ export class GameEngine {
     if (!tpl) return;
     const realmBoost = map.id === 'hanphach' && this.player.realmIndex >= 10 ? (this.player.realmIndex - 9) * 0.5 : 0;
     const scale = 1 + this.player.bossKills * 0.18 + realmBoost;
-    const minX = (map.safeZoneMaxX ?? 220) + 200;
-    const x = Math.min(map.width - 260, Math.max(minX, this.player.x + this.player.facing * 320));
-    const y = tpl.flying ? map.groundY - 160 : map.groundY;
+    let x = Math.min(map.width - 240, Math.max(240, this.player.x + 260));
+    const y = Math.min(map.height - 200, Math.max(200, this.player.y));
+    if (map.safeZone && Math.hypot(x - map.safeZone.x, y - map.safeZone.y) < map.safeZone.r + 160) {
+      x = map.safeZone.x + map.safeZone.r + 240;
+    }
 
     const boss = this.instantiateEnemy(tpl, x, y, scale);
     this.enemies.push(boss);
@@ -1570,6 +1596,7 @@ export class GameEngine {
       vx: 0,
       vy: 0,
       facing: -1,
+      dir: 0,
       width: tpl.width,
       height: tpl.height,
       color: tpl.color,
@@ -1589,7 +1616,7 @@ export class GameEngine {
       hitFlash: 0,
       freezeTimer: 0,
       knockVx: 0,
-      patrolDir: Math.random() < 0.5 ? -1 : 1,
+      patrolDir: 1,
       patrolTimer: 1.5,
       animTime: Math.random() * 6,
     };
@@ -1599,31 +1626,12 @@ export class GameEngine {
     this.texts.push({
       x,
       y,
-      vy: -44,
+      vy: -42,
       text,
       color,
       size,
       life: 0.85,
       maxLife: 0.85,
     });
-  }
-
-  private spawnBurst(x: number, y: number, color: string, count: number, maxSpeed: number): void {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * maxSpeed;
-      const life = 0.25 + Math.random() * 0.25;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        size: 4 + Math.floor(Math.random() * 3),
-        color,
-        life,
-        maxLife: life,
-        gravity: 260,
-      });
-    }
   }
 }
