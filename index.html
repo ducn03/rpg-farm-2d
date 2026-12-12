@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RPG Farm 2D — Cày Cấp &amp; Săn Boss</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top-left Character HUD -->
+      <div id="hud-top-left" class="panel">
+        <div class="char-header">
+          <div class="level-badge" id="hud-level">Lv.1</div>
+          <div class="char-meta">
+            <div class="char-title">Hiệp Sĩ Tập Sự</div>
+            <div class="zone-label" id="hud-zone">Làng An Toàn</div>
+          </div>
+          <div class="gold-pill" title="Vàng hiện có">
+            <span class="gold-dot"></span>
+            <span id="hud-gold">0</span>
+          </div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-row">
+            <span class="bar-tag hp">HP</span>
+            <div class="bar-track">
+              <div class="bar-fill hp" id="bar-hp"></div>
+              <span class="bar-text" id="text-hp">120 / 120</span>
+            </div>
+          </div>
+          <div class="bar-row">
+            <span class="bar-tag mp">MP</span>
+            <div class="bar-track">
+              <div class="bar-fill mp" id="bar-mp"></div>
+              <span class="bar-text" id="text-mp">80 / 80</span>
+            </div>
+          </div>
+          <div class="bar-row">
+            <span class="bar-tag exp">EXP</span>
+            <div class="bar-track small">
+              <div class="bar-fill exp" id="bar-exp"></div>
+              <span class="bar-text" id="text-exp">0 / 100</span>
+            </div>
+          </div>
+        </div>
+        <div class="mini-stats" id="hud-stats"></div>
+      </div>
+
+      <!-- Top-center Boss Bar (hidden when no boss) -->
+      <div id="boss-hud" class="panel hidden">
+        <div class="boss-header">
+          <span id="boss-name">BOSS</span>
+          <span id="boss-hp-text">0 / 0</span>
+        </div>
+        <div class="bar-track boss-track">
+          <div class="bar-fill boss" id="bar-boss"></div>
+        </div>
+      </div>
+
+      <!-- Top-right Action Buttons & Kill Counter -->
+      <div id="hud-top-right">
+        <div class="panel kills-pill">
+          <span>Quái đã hạ:</span>
+          <strong id="hud-kills">0</strong>
+          <span class="sep">|</span>
+          <span>Boss:</span>
+          <strong id="hud-boss-kills">0</strong>
+        </div>
+        <div class="top-actions">
+          <button id="btn-shop" class="action-btn accent" title="Mở Cửa Hàng (B)">
+            Cửa Hàng <kbd>B</kbd>
+          </button>
+          <button id="btn-stats" class="action-btn" title="Cộng Điểm Tiềm Năng (C)">
+            Chỉ Số <kbd>C</kbd> <span id="stat-points-dot" class="badge hidden">0</span>
+          </button>
+          <button id="btn-mute" class="action-btn icon-only" title="Bật/Tắt Âm Thanh (M)">🔊</button>
+          <button id="btn-help" class="action-btn icon-only" title="Hướng Dẫn">?</button>
+        </div>
+      </div>
+
+      <!-- Bottom Skill & Potion Bar -->
+      <div id="hud-bottom" class="panel">
+        <div class="skill-bar" id="skill-bar"></div>
+        <div class="potion-divider"></div>
+        <div class="potion-bar">
+          <button class="slot potion-slot" id="slot-hp-pot" title="Uống Bình Máu (Phím 1)">
+            <span class="slot-key">1</span>
+            <span class="slot-icon">🧪</span>
+            <span class="slot-label">Máu</span>
+            <span class="slot-count" id="count-hp-pot">2</span>
+          </button>
+          <button class="slot potion-slot" id="slot-mp-pot" title="Uống Bình Mana (Phím 2)">
+            <span class="slot-key">2</span>
+            <span class="slot-icon">💧</span>
+            <span class="slot-label">Mana</span>
+            <span class="slot-count" id="count-mp-pot">2</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast-container"></div>
+
+      <!-- Shop Modal -->
+      <div id="modal-shop" class="modal-backdrop hidden">
+        <div class="modal-card shop-modal">
+          <div class="modal-header">
+            <div>
+              <h2>⚔️ Cửa Hàng Làng</h2>
+              <p class="modal-sub">Mua vũ khí, giáp, phụ kiện &amp; vật phẩm tiêu hao</p>
+            </div>
+            <div class="modal-header-right">
+              <div class="gold-pill large">
+                <span class="gold-dot"></span>
+                <span id="shop-gold">0</span>
+              </div>
+              <button class="close-btn" data-close="modal-shop">✕</button>
+            </div>
+          </div>
+          <div class="shop-tabs" id="shop-tabs"></div>
+          <div class="shop-body">
+            <div class="shop-grid" id="shop-grid"></div>
+            <div class="equipped-sidebar">
+              <h3>Đang Trang Bị</h3>
+              <div id="equipped-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Character Stats Modal -->
+      <div id="modal-stats" class="modal-backdrop hidden">
+        <div class="modal-card stats-modal">
+          <div class="modal-header">
+            <div>
+              <h2>📊 Bảng Chỉ Số &amp; Tiềm Năng</h2>
+              <p class="modal-sub">Mỗi lần lên cấp nhận +3 điểm tiềm năng</p>
+            </div>
+            <button class="close-btn" data-close="modal-stats">✕</button>
+          </div>
+          <div class="stats-content" id="stats-content"></div>
+        </div>
+      </div>
+
+      <!-- Help Modal -->
+      <div id="modal-help" class="modal-backdrop hidden">
+        <div class="modal-card help-modal">
+          <div class="modal-header">
+            <h2>🎮 Hướng Dẫn Chơi</h2>
+            <button class="close-btn" data-close="modal-help">✕</button>
+          </div>
+          <div class="help-body">
+            <ul>
+              <li><strong>Di chuyển:</strong> <code>W A S D</code> hoặc phím mũi tên</li>
+              <li><strong>Đánh thường:</strong> <code>Chuột trái</code> hoặc <code>Space</code> (giữ chuột để đánh liên tục)</li>
+              <li><strong>Kỹ năng:</strong> <code>Q</code> Xoáy Kiếm · <code>Shift / Chuột phải</code> Lướt Bóng · <code>E</code> Cầu Lửa · <code>R</code> Bão Kiếm (Ultimate)</li>
+              <li><strong>Vật phẩm:</strong> <code>1</code> Bình Máu · <code>2</code> Bình Mana</li>
+              <li><strong>Giao diện:</strong> <code>B</code> Cửa Hàng · <code>C</code> Cộng Chỉ Số · <code>M</code> Tắt/Bật tiếng</li>
+              <li><strong>Khu An Toàn (Làng):</strong> Vòng tròn xanh giữa bản đồ hồi HP/MP siêu nhanh và quái không vào được.</li>
+              <li><strong>Săn Boss:</strong> Mỗi khi hạ đủ 15 quái thường, một <strong>Boss</strong> sẽ xuất hiện rơi nhiều Vàng và EXP!</li>
+            </ul>
+            <div class="help-footer">
+              <button id="btn-reset-save" class="danger-btn">Xóa Lưu &amp; Chơi Lại</button>
+              <button class="action-btn accent" data-close="modal-help">Vào Chiến!</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
