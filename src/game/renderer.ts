@@ -1,7 +1,8 @@
 import { MAP_LIST } from '../data/maps';
 import type { MapId } from '../types';
 import type { GameEngine } from './engine';
-import { drawCultivatorHero, drawElderNpc, drawEnemyModel } from './sprites';
+import { preloadAllSprites } from './spriteLoader';
+import { drawCultivatorHero, drawEnemyModel, drawShopPavilion } from './sprites';
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -14,7 +15,7 @@ export class GameRenderer {
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     this.ctx = ctx;
 
-    // Preload AI-generated Xianxia parallax backgrounds
+    preloadAllSprites();
     for (const map of MAP_LIST) {
       const img = new Image();
       img.src = map.bgImage;
@@ -39,17 +40,14 @@ export class GameRenderer {
     const h = window.innerHeight;
     const map = engine.getMap();
 
-    // Clamp camera so background never shows dead space
     const camX = Math.max(w / 2, Math.min(map.width - w / 2, engine.camera.x));
     const camY = Math.min(map.groundY + 115 - h / 2, Math.max(h / 2 - 40, engine.camera.y));
 
     const shakeX = engine.camera.shake > 0 ? (Math.random() - 0.5) * engine.camera.shake * 2 : 0;
     const shakeY = engine.camera.shake > 0 ? (Math.random() - 0.5) * engine.camera.shake * 2 : 0;
 
-    // 1. Parallax AI Xianxia Backdrop
     this.drawParallaxBackdrop(ctx, map.id, map.skyTop, map.skyBottom, map.ambientColor, camX, map.width, w, h);
 
-    // 2. World Space
     ctx.save();
     ctx.translate(w / 2 - camX + shakeX, h / 2 - camY + shakeY);
 
@@ -58,21 +56,21 @@ export class GameRenderer {
     this.drawPortals(ctx, engine);
 
     if (map.npc) {
-      const near = Math.hypot(engine.player.x - map.npc.x, engine.player.y - map.npc.y) < 120;
-      drawElderNpc(ctx, map.npc, engine.time, near);
+      const near = Math.hypot(engine.player.x - map.npc.x, engine.player.y - map.npc.y) < 135;
+      drawShopPavilion(ctx, map.npc, engine.time, near);
     }
 
     this.drawLoot(ctx, engine);
     this.drawSkyStrikes(ctx, engine);
 
-    // Enemies
     const targetUid = engine.player.targetEnemyUid;
     for (const enemy of engine.enemies) {
       drawEnemyModel(ctx, enemy, engine.time, map.groundY, enemy.uid === targetUid);
     }
 
-    // Hero
-    drawCultivatorHero(ctx, engine.player, engine.time, map.groundY);
+    if (engine.loggedIn) {
+      drawCultivatorHero(ctx, engine.player, engine.time, map.groundY);
+    }
 
     this.drawSlashes(ctx, engine);
     this.drawProjectiles(ctx, engine);
@@ -81,8 +79,9 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // 3. Compact Side-Scrolling Map Progress Strip at bottom-right
-    this.drawMapStrip(ctx, engine, w, h);
+    if (engine.loggedIn) {
+      this.drawMapStrip(ctx, engine, w, h);
+    }
   }
 
   private drawParallaxBackdrop(
@@ -98,7 +97,6 @@ export class GameRenderer {
   ): void {
     const img = this.bgImages.get(mapId);
     if (img && img.complete && img.naturalWidth > 0) {
-      // Scale image slightly wider than viewport for smooth parallax scroll
       const scale = Math.max((w * 1.28) / img.naturalWidth, h / img.naturalHeight);
       const drawW = img.naturalWidth * scale;
       const drawH = img.naturalHeight * scale;
@@ -107,11 +105,10 @@ export class GameRenderer {
       const offsetY = (h - drawH) * 0.5;
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
 
-      // Subtle atmospheric gradient so foreground characters pop cleanly
       const overlay = ctx.createLinearGradient(0, 0, 0, h);
-      overlay.addColorStop(0, 'rgba(6, 12, 22, 0.25)');
+      overlay.addColorStop(0, 'rgba(6, 12, 22, 0.28)');
       overlay.addColorStop(0.65, ambientColor);
-      overlay.addColorStop(1, 'rgba(6, 12, 22, 0.55)');
+      overlay.addColorStop(1, 'rgba(6, 12, 22, 0.58)');
       ctx.fillStyle = overlay;
       ctx.fillRect(0, 0, w, h);
     } else {
@@ -134,7 +131,6 @@ export class GameRenderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, map.groundY - 220, map.safeZoneMaxX, 220);
 
-    // Boundary energy pillar
     ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 8]);
@@ -147,14 +143,13 @@ export class GameRenderer {
     ctx.font = '700 11px system-ui, sans-serif';
     ctx.fillStyle = '#86efac';
     ctx.textAlign = 'center';
-    ctx.fillText('⛩️ KHU VỰC TÔNG MÔN AN TOÀN (Hồi HP/MP)', map.safeZoneMaxX / 2, map.groundY - 195);
+    ctx.fillText('⛩️ KHU VỰC TÔNG MÔN AN TOÀN', map.safeZoneMaxX / 2, map.groundY - 268);
     ctx.restore();
   }
 
   private drawGroundAndPlatforms(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const map = engine.getMap();
 
-    // Main ground surface
     const gGrad = ctx.createLinearGradient(0, map.groundY, 0, map.groundY + 260);
     if (map.id === 'qingyun') {
       gGrad.addColorStop(0, '#14532d');
@@ -173,12 +168,10 @@ export class GameRenderer {
     ctx.fillStyle = gGrad;
     ctx.fillRect(0, map.groundY, map.width, 320);
 
-    // Crisp glowing ground trim
     ctx.fillStyle =
       map.id === 'qingyun' ? '#4ade80' : map.id === 'youming' ? '#a855f7' : '#facc15';
     ctx.fillRect(0, map.groundY, map.width, 4);
 
-    // Floating platforms
     for (const plat of map.platforms) {
       ctx.save();
       const topColor =
@@ -216,7 +209,6 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(portal.x, portal.y - 48);
 
-      // Swirling mystic portal ring
       const pulse = 1 + Math.sin(engine.time * 4) * 0.08;
       const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 44 * pulse);
       grad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
@@ -289,7 +281,6 @@ export class GameRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Giant vertical heavenly sword/lightning pillar
       const grad = ctx.createLinearGradient(s.x - 45, 0, s.x + 45, 0);
       grad.addColorStop(0, 'rgba(255,255,255,0)');
       grad.addColorStop(0.5, s.color);
@@ -297,7 +288,6 @@ export class GameRenderer {
       ctx.fillStyle = grad;
       ctx.fillRect(s.x - 50 * alpha, s.y - 680, 100 * alpha, 680);
 
-      // Lightning zig-zag core
       if (s.isLightning) {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 4;
@@ -311,7 +301,6 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Ground shockwave ring
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -442,20 +431,17 @@ export class GameRenderer {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Safe zone tint
     if (map.safeZoneMaxX) {
       ctx.fillStyle = 'rgba(74, 222, 128, 0.25)';
       ctx.fillRect(x + 2, y + 2, (map.safeZoneMaxX / map.width) * (stripW - 4), stripH - 4);
     }
 
-    // Portals
     for (const portal of map.portals) {
       const px = x + (portal.x / map.width) * stripW;
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(px - 2, y + 4, 4, stripH - 8);
     }
 
-    // Enemies
     for (const e of engine.enemies) {
       const ex = x + (e.x / map.width) * stripW;
       ctx.fillStyle = e.isBoss ? '#facc15' : '#f43f5e';
@@ -464,13 +450,11 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // Player
     const heroX = x + (engine.player.x / map.width) * stripW;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(heroX, y + stripH / 2, 4, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.restore();
   }
 }

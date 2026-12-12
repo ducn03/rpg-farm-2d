@@ -1,4 +1,5 @@
 import { ITEM_MAP } from '../data/items';
+import { CULTIVATION_PATHS } from '../data/paths';
 import { getRealm } from '../data/realms';
 import type { EquipmentSlot, PlayerState, PlayerStats, StatKey } from '../types';
 
@@ -15,16 +16,17 @@ export function getStatUpgradeCost(stat: StatKey, currentLevel: number): number 
 
 export function computePlayerStats(player: PlayerState): PlayerStats {
   const realm = getRealm(player.realmIndex);
+  const path = CULTIVATION_PATHS[player.path];
   const al = player.allocated;
 
   let maxHp = 140 + realm.bonusHp + al.hp * 26;
   let maxMp = 90 + realm.bonusMp + al.mp * 16;
   let atk = 20 + realm.bonusAtk + al.atk * 5;
   let def = 3 + realm.bonusDef + al.def * 3;
-  let critChance = 0.08 + al.crit * 0.02;
-  let moveSpeed = 245 + player.realmIndex * 10;
-  let attackSpeed = 1 + player.realmIndex * 0.04;
-  let lifeSteal = 0;
+  let critChance = 0.08 + path.bonuses.critBonus + al.crit * 0.02;
+  let moveSpeed = 240 + path.bonuses.moveSpeedBonus + player.realmIndex * 7;
+  let attackSpeed = 1 + path.bonuses.attackSpeedBonus + player.realmIndex * 0.03;
+  let lifeSteal = path.bonuses.lifeStealBonus;
 
   const slots: EquipmentSlot[] = ['sword', 'robe', 'relic'];
   for (const slot of slots) {
@@ -43,9 +45,15 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
     if (b.lifeSteal) lifeSteal += b.lifeSteal;
   }
 
-  // Active Skill 5: Kiếm Ý Hóa Thần (Ascension Buff)
+  // Apply cultivation path multipliers
+  maxHp *= path.bonuses.hpMult;
+  maxMp *= path.bonuses.mpMult;
+  atk *= path.bonuses.atkMult;
+  def *= path.bonuses.defMult;
+
+  // Active Skill 5: Ascension / Transformation Buff
   if (player.ascendTimer > 0) {
-    atk = Math.round(atk * 1.75);
+    atk *= 1.75;
     attackSpeed += 0.35;
     critChance += 0.25;
     lifeSteal += 0.1;
@@ -57,10 +65,11 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
     maxMp: Math.round(maxMp),
     atk: Math.round(atk),
     def: Math.round(def),
-    critChance: Math.min(0.85, critChance),
-    critMult: 1.8,
-    moveSpeed: Math.min(440, moveSpeed),
+    critChance: Math.min(0.88, critChance),
+    critMult: 1.85,
+    moveSpeed: Math.min(460, Math.round(moveSpeed)),
     attackSpeed: Math.min(2.8, attackSpeed),
     lifeSteal: Math.min(0.45, lifeSteal),
+    mpRegenMult: path.bonuses.mpRegenMult,
   };
 }

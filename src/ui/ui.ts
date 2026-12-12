@@ -1,21 +1,23 @@
 import { ITEM_MAP, SHOP_ITEMS } from '../data/items';
 import { MAP_LIST } from '../data/maps';
+import { CULTIVATION_PATHS } from '../data/paths';
 import { getRealm, REALMS } from '../data/realms';
-import { SKILLS } from '../data/skills';
+import { getSkillsForPath } from '../data/skills';
 import { sfx } from '../engine/audio';
 import type { GameEngine } from '../game/engine';
+import { drawPathPortrait } from '../game/spriteLoader';
 import { getStatUpgradeCost } from '../game/stats';
 import type { EquipmentSlot, ItemCategory, ShopItem, SkillSlotIndex, StatKey } from '../types';
 
 const CATEGORY_TABS: { id: ItemCategory; label: string }[] = [
-  { id: 'sword', label: '⚔️ Phi Kiếm' },
+  { id: 'sword', label: '⚔️ Thần Binh' },
   { id: 'robe', label: '🥋 Đạo Bào' },
   { id: 'relic', label: '☯️ Pháp Bảo' },
   { id: 'consumable', label: '💊 Đan Dược' },
 ];
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
-  sword: 'Phi Kiếm',
+  sword: 'Thần Binh / Phi Kiếm',
   robe: 'Đạo Bào / Tiên Giáp',
   relic: 'Pháp Bảo Hộ Thân',
 };
@@ -31,7 +33,11 @@ const STAT_META: { key: StatKey; name: string; desc: string }[] = [
 export class GameUI {
   private engine: GameEngine;
   private activeShopTab: ItemCategory = 'sword';
+  private onOpenAccountMenu: () => void;
 
+  private hudAvatarCanvas = document.getElementById('hud-avatar-canvas') as HTMLCanvasElement;
+  private elCharName = document.getElementById('hud-char-name')!;
+  private elPathTag = document.getElementById('hud-path-tag')!;
   private elRealm = document.getElementById('hud-realm')!;
   private elZone = document.getElementById('hud-zone')!;
   private elStones = document.getElementById('hud-stones')!;
@@ -64,17 +70,19 @@ export class GameUI {
   private btnAuto = document.getElementById('btn-auto')!;
   private btnMute = document.getElementById('btn-mute')!;
 
-  constructor(engine: GameEngine) {
+  constructor(engine: GameEngine, onOpenAccountMenu: () => void) {
     this.engine = engine;
+    this.onOpenAccountMenu = onOpenAccountMenu;
     this.buildSkillBar();
     this.buildMapBar();
     this.bindEvents();
     this.refreshModals();
   }
 
-  private buildSkillBar(): void {
+  public buildSkillBar(): void {
+    const skills = getSkillsForPath(this.engine.player.path);
     this.elSkillBar.innerHTML = '';
-    for (const sk of SKILLS) {
+    for (const sk of skills) {
       const btn = document.createElement('button');
       btn.className = 'slot skill-slot';
       btn.dataset.slot = String(sk.slot);
@@ -106,6 +114,10 @@ export class GameUI {
 
   private bindEvents(): void {
     this.btnAuto.addEventListener('click', () => this.engine.toggleAutoFarm());
+    document.getElementById('btn-account')!.addEventListener('click', () => {
+      this.closeAllModals();
+      this.onOpenAccountMenu();
+    });
     document.getElementById('btn-shop')!.addEventListener('click', () => this.toggleModal('shop'));
     document.getElementById('btn-stats')!.addEventListener('click', () => this.toggleModal('stats'));
     document.getElementById('btn-help')!.addEventListener('click', () => this.toggleModal('help'));
@@ -115,13 +127,6 @@ export class GameUI {
     this.btnMute.addEventListener('click', () => {
       sfx.muted = !sfx.muted;
       this.btnMute.textContent = sfx.muted ? '🔇' : '🔊';
-    });
-
-    document.getElementById('btn-reset-save')!.addEventListener('click', () => {
-      if (window.confirm('Bạn có chắc muốn tái sinh về Luyện Khí Sơ Kỳ và xóa dữ liệu lưu?')) {
-        this.engine.resetSave();
-        this.closeAllModals();
-      }
     });
 
     document.querySelectorAll<HTMLElement>('[data-close]').forEach((el) => {
@@ -137,14 +142,20 @@ export class GameUI {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') {
         this.closeAllModals();
-      } else if (e.code === 'KeyM') {
+      } else if (e.code === 'KeyM' && this.engine.loggedIn && !this.isTypingInInput(e)) {
         sfx.muted = !sfx.muted;
         this.btnMute.textContent = sfx.muted ? '🔇' : '🔊';
       }
     });
   }
 
+  private isTypingInInput(e: KeyboardEvent): boolean {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA';
+  }
+
   public toggleModal(which: 'shop' | 'stats' | 'help'): void {
+    if (!this.engine.loggedIn) return;
     const map = {
       shop: this.modalShop,
       stats: this.modalStats,
@@ -165,7 +176,9 @@ export class GameUI {
     this.modalShop.classList.add('hidden');
     this.modalStats.classList.add('hidden');
     this.modalHelp.classList.add('hidden');
-    this.engine.paused = false;
+    if (this.engine.loggedIn) {
+      this.engine.paused = false;
+    }
   }
 
   public showToast(message: string, tone: 'info' | 'gold' | 'danger' | 'realm' = 'info'): void {
@@ -183,8 +196,17 @@ export class GameUI {
     const p = this.engine.player;
     const st = this.engine.stats;
     const realm = getRealm(p.realmIndex);
+    const pathDef = CULTIVATION_PATHS[p.path];
     const map = this.engine.getMap();
     const maxRealm = p.realmIndex >= REALMS.length - 1;
+
+    // Animated live pixel-art hero avatar in HUD!
+    drawPathPortrait(this.hudAvatarCanvas, p.path, this.engine.time, 'idle', 0.85);
+
+    this.elCharName.textContent = p.characterName;
+    this.elPathTag.textContent = pathDef.name;
+    this.elPathTag.style.color = pathDef.primaryColor;
+    this.elPathTag.style.borderColor = `${pathDef.primaryColor}88`;
 
     this.elRealm.textContent = realm.shortName;
     this.elRealm.style.borderColor = realm.color;
@@ -203,35 +225,31 @@ export class GameUI {
     this.elTextMp.textContent = `${Math.floor(p.mp)} / ${st.maxMp}`;
     this.elBarTuVi.style.width = `${tuViPct}%`;
     this.elTextTuVi.textContent = maxRealm
-      ? 'ĐỈNH PHONG TIÊN ĐẾ'
+      ? 'QUY KHƯ TIÊN ĐẾ'
       : `${p.tuVi.toLocaleString('vi-VN')} / ${realm.tuViRequired.toLocaleString('vi-VN')}`;
 
-    const modeTag = p.ascendTimer > 0
-      ? `🔥 HÓA THẦN ${p.ascendTimer.toFixed(1)}s`
-      : p.meditating
-        ? '☯️ Đang tụ linh khí'
-        : p.flying
-          ? '🗡️ Đang ngự kiếm'
-          : `ATK ${st.atk} · DEF ${st.def} · CRIT ${Math.round(st.critChance * 100)}%`;
+    const modeTag =
+      p.ascendTimer > 0
+        ? `🔥 CHÂN THÂN ${p.ascendTimer.toFixed(1)}s`
+        : p.meditating
+          ? '☯️ Đang tụ linh khí'
+          : p.flying
+            ? '🗡️ Đang ngự kiếm'
+            : `ATK ${st.atk} · DEF ${st.def} · CRIT ${Math.round(st.critChance * 100)}%`;
     this.elMiniStats.textContent = modeTag;
     this.elElixirCount.textContent = `${p.elixirs}`;
 
-    // Auto button highlight
     this.btnAuto.classList.toggle('active-auto', p.autoFarm);
+    this.elBreakDot.classList.toggle('hidden', !this.engine.canBreakthrough());
 
-    // Breakthrough notification badge
-    const canBreak = this.engine.canBreakthrough();
-    this.elBreakDot.classList.toggle('hidden', !canBreak);
-
-    // Map highlight
     this.elMapBar.querySelectorAll<HTMLButtonElement>('.map-chip').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.map === p.mapId);
     });
 
-    // Update skill slots
+    const pathSkills = getSkillsForPath(p.path);
     this.elSkillBar.querySelectorAll<HTMLButtonElement>('.skill-slot').forEach((btn) => {
       const slot = Number(btn.dataset.slot) as SkillSlotIndex;
-      const def = SKILLS.find((s) => s.slot === slot)!;
+      const def = pathSkills.find((s) => s.slot === slot)!;
       const cd = p.skillCooldowns[slot];
       const overlay = btn.querySelector<HTMLDivElement>('.cd-overlay')!;
 
@@ -254,7 +272,6 @@ export class GameUI {
       }
     });
 
-    // Boss HUD
     const boss = this.engine.enemies.find((e) => e.isBoss);
     if (boss) {
       this.elBossHud.classList.remove('hidden');
@@ -359,6 +376,7 @@ export class GameUI {
     const p = this.engine.player;
     const st = this.engine.stats;
     const realm = getRealm(p.realmIndex);
+    const pathDef = CULTIVATION_PATHS[p.path];
     const maxRealm = p.realmIndex >= REALMS.length - 1;
     const nextRealm = maxRealm ? null : getRealm(p.realmIndex + 1);
     const canBreak = this.engine.canBreakthrough();
@@ -379,27 +397,35 @@ export class GameUI {
       `;
     }).join('');
 
+    const ladderHtml = REALMS.map((r) => {
+      const state =
+        r.index < p.realmIndex ? 'done' : r.index === p.realmIndex ? 'current' : 'locked';
+      return `<span class="realm-step ${state}" style="${state === 'current' ? `border-color:${r.color};color:${r.color}` : ''}">${r.index + 1}. ${r.name}</span>`;
+    }).join('');
+
     this.elStatsContent.innerHTML = `
       <div class="realm-card">
         <div>
-          <div class="realm-card-title" style="color:${realm.color}">${realm.name}</div>
+          <div class="realm-card-title" style="color:${realm.color}">${realm.name} · <span style="color:${pathDef.primaryColor}">${pathDef.name}</span></div>
           <div class="realm-card-sub">
             ${
               maxRealm
-                ? 'Đã đạt cảnh giới tối thượng Cửu Trùng Thiên!'
+                ? 'Đã chứng đạo Quy Khư Cảnh (Tiên Đế)!'
                 : `Tu Vi: ${p.tuVi.toLocaleString('vi-VN')} / ${realm.tuViRequired.toLocaleString('vi-VN')} → Kế tiếp: ${nextRealm!.name}`
             }
           </div>
         </div>
         ${
           maxRealm
-            ? '<span class="max-tag">👑 TIÊN ĐẾ</span>'
+            ? '<span class="max-tag">👑 QUY KHƯ TIÊN ĐẾ</span>'
             : `<button id="btn-breakthrough" class="break-btn ${canBreak ? 'ready' : ''}" ${canBreak ? '' : 'disabled'}>⚡ Độ Kiếp Đột Phá</button>`
         }
       </div>
 
+      <div class="realm-ladder">${ladderHtml}</div>
+
       <div class="points-banner">
-        Tiềm Năng khả dụng: <strong>${p.tiemNang.toLocaleString('vi-VN')}</strong> · Yêu thú đã trảm: <strong>${p.kills}</strong> · Boss: <strong>${p.bossKills}</strong>
+        Tiềm Năng khả dụng: <strong>${p.tiemNang.toLocaleString('vi-VN')}</strong> · Yêu thú: <strong>${p.kills}</strong> · Boss: <strong>${p.bossKills}</strong>
       </div>
 
       <div class="stat-allocate-list">${rowsHtml}</div>
@@ -416,13 +442,10 @@ export class GameUI {
       </div>
     `;
 
-    const breakBtn = document.getElementById('btn-breakthrough');
-    if (breakBtn) {
-      breakBtn.addEventListener('click', () => {
-        this.engine.attemptBreakthrough();
-        this.refreshModals();
-      });
-    }
+    document.getElementById('btn-breakthrough')?.addEventListener('click', () => {
+      this.engine.attemptBreakthrough();
+      this.refreshModals();
+    });
 
     this.elStatsContent.querySelectorAll<HTMLButtonElement>('.upgrade-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

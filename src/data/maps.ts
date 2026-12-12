@@ -13,7 +13,7 @@ export const MAPS: Record<MapId, MapDefinition> = {
     skyTop: '#0d2b3e',
     skyBottom: '#1c4d5e',
     ambientColor: 'rgba(103, 232, 249, 0.08)',
-    recommendedRealm: 'Luyện Khí - Trúc Cơ',
+    recommendedRealm: 'Thối Thể - Trúc Cơ',
     npc: {
       id: 'elder',
       name: 'Thanh Vân Trưởng Lão',
@@ -53,7 +53,7 @@ export const MAPS: Record<MapId, MapDefinition> = {
     skyTop: '#1f102e',
     skyBottom: '#4a1936',
     ambientColor: 'rgba(192, 132, 252, 0.09)',
-    recommendedRealm: 'Trúc Cơ - Nguyên Anh',
+    recommendedRealm: 'Thần Hồn - Hóa Thần',
     platforms: [
       { x: 420, y: 520, w: 230, h: 22, oneWay: true, style: 'stone' },
       { x: 780, y: 390, w: 250, h: 22, oneWay: true, style: 'stone' },
@@ -95,7 +95,7 @@ export const MAPS: Record<MapId, MapDefinition> = {
     skyTop: '#21153b',
     skyBottom: '#6b3a24',
     ambientColor: 'rgba(250, 204, 21, 0.09)',
-    recommendedRealm: 'Kim Đan - Tiên Đế',
+    recommendedRealm: 'Long Đạo - Quy Khư',
     platforms: [
       { x: 460, y: 520, w: 250, h: 22, oneWay: true, style: 'cloud' },
       { x: 860, y: 375, w: 280, h: 22, oneWay: true, style: 'jade' },

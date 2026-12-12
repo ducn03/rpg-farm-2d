@@ -1,11 +1,13 @@
 import { ENEMY_TEMPLATES } from '../data/enemies';
 import { ITEM_MAP } from '../data/items';
 import { MAPS } from '../data/maps';
+import { CULTIVATION_PATHS } from '../data/paths';
 import { getRealm, REALMS } from '../data/realms';
-import { SKILL_MAP } from '../data/skills';
+import { getSkillForPath } from '../data/skills';
 import { sfx } from '../engine/audio';
-import { clearProgress, loadProgress, saveProgress } from '../engine/storage';
+import { saveAccountFromPlayer } from '../engine/storage';
 import type {
+  AccountSaveFile,
   EnemyEntity,
   EnemyTemplate,
   EquipmentSlot,
@@ -32,6 +34,7 @@ export interface GameCallbacks {
   onUiDirty: () => void;
   onToggleShop: () => void;
   onToggleStats: () => void;
+  onAccountLoaded: () => void;
 }
 
 export class GameEngine {
@@ -45,8 +48,9 @@ export class GameEngine {
   public particles: Particle[] = [];
   public slashes: SlashEffect[] = [];
 
-  public camera = { x: 0, y: 0, shake: 0 };
-  public paused = false;
+  public camera = { x: 320, y: 540, shake: 0 };
+  public paused = true; // Paused on login/account menu until player enters world
+  public loggedIn = false;
   public time = 0;
 
   private keys = new Set<string>();
@@ -58,21 +62,22 @@ export class GameEngine {
 
   constructor(callbacks: GameCallbacks) {
     this.callbacks = callbacks;
-    this.player = this.createInitialPlayer();
+    this.player = this.createPlaceholderPlayer();
     this.stats = computePlayerStats(this.player);
     this.player.hp = this.stats.maxHp;
     this.player.mp = this.stats.maxMp;
-    this.loadMap(this.player.mapId, this.player.mapId === 'qingyun' ? 320 : 220, this.getMap().groundY);
+    this.loadMap('qingyun', 320, MAPS.qingyun.groundY);
   }
 
   public getMap(): MapDefinition {
     return MAPS[this.player.mapId];
   }
 
-  private createInitialPlayer(): PlayerState {
-    const saved = loadProgress();
-    const mapId: MapId = saved?.mapId && MAPS[saved.mapId] ? saved.mapId : 'qingyun';
+  private createPlaceholderPlayer(): PlayerState {
     return {
+      accountId: '',
+      characterName: 'Vô Danh',
+      path: 'tien',
       x: 320,
       y: 660,
       vx: 0,
@@ -82,25 +87,26 @@ export class GameEngine {
       flying: false,
       meditating: false,
       autoFarm: false,
-      mapId,
-      realmIndex: saved?.realmIndex ?? 0,
-      tuVi: saved?.tuVi ?? 0,
-      tiemNang: saved?.tiemNang ?? 60,
-      spiritStones: saved?.spiritStones ?? 50,
+      mapId: 'qingyun',
+      realmIndex: 0,
+      tuVi: 0,
+      tiemNang: 60,
+      spiritStones: 60,
       hp: 140,
       mp: 90,
-      elixirs: saved?.elixirs ?? 3,
-      allocated: saved?.allocated ?? { hp: 0, mp: 0, atk: 0, def: 0, crit: 0 },
-      equipment: saved?.equipment ?? { sword: null, robe: null, relic: null },
-      ownedItems: saved?.ownedItems ?? [],
-      kills: saved?.kills ?? 0,
-      bossKills: saved?.bossKills ?? 0,
-      killsSinceBoss: saved?.killsSinceBoss ?? 0,
+      elixirs: 3,
+      allocated: { hp: 0, mp: 0, atk: 0, def: 0, crit: 0 },
+      equipment: { sword: null, robe: null, relic: null },
+      ownedItems: [],
+      kills: 0,
+      bossKills: 0,
+      killsSinceBoss: 0,
       targetEnemyUid: null,
       comboStep: 0,
       comboResetTimer: 0,
       attackTimer: 0,
       attackAnimTimer: 0,
+      hurtAnimTimer: 0,
       invulnTimer: 0,
       ascendTimer: 0,
       ascendTick: 0,
@@ -110,13 +116,42 @@ export class GameEngine {
     };
   }
 
-  public resetSave(): void {
-    clearProgress();
-    this.player = this.createInitialPlayer();
+  public loadAccount(acc: AccountSaveFile): void {
+    const mapId: MapId = MAPS[acc.mapId] ? acc.mapId : 'qingyun';
+    this.player = {
+      ...this.createPlaceholderPlayer(),
+      accountId: acc.accountId,
+      characterName: acc.characterName,
+      path: acc.path,
+      mapId,
+      realmIndex: Math.max(0, Math.min(REALMS.length - 1, acc.realmIndex)),
+      tuVi: acc.tuVi,
+      tiemNang: acc.tiemNang,
+      spiritStones: acc.spiritStones,
+      elixirs: acc.elixirs,
+      allocated: { ...acc.allocated },
+      equipment: { ...acc.equipment },
+      ownedItems: [...acc.ownedItems],
+      kills: acc.kills,
+      bossKills: acc.bossKills,
+      killsSinceBoss: acc.killsSinceBoss,
+    };
+
     this.recalcStats(true);
-    this.loadMap('qingyun', 320, MAPS.qingyun.groundY);
-    this.callbacks.onToast('Đã tái sinh về Luyện Khí Sơ Kỳ tại Thanh Vân Sơn!', 'info');
-    this.callbacks.onUiDirty();
+    this.loadMap(mapId, mapId === 'qingyun' ? 320 : 210, MAPS[mapId].groundY);
+    this.loggedIn = true;
+    this.paused = false;
+    this.callbacks.onAccountLoaded();
+    const pathName = CULTIVATION_PATHS[acc.path].name;
+    this.callbacks.onToast(
+      `Chào mừng ${acc.characterName} (${pathName} · ${getRealm(this.player.realmIndex).name})!`,
+      'realm'
+    );
+  }
+
+  public saveNow(): void {
+    if (!this.loggedIn) return;
+    saveAccountFromPlayer(this.player);
   }
 
   public loadMap(mapId: MapId, spawnX: number, spawnY: number): void {
@@ -161,6 +196,7 @@ export class GameEngine {
   }
 
   public handleKeyDown(code: string): void {
+    if (!this.loggedIn) return;
     this.keys.add(code);
 
     if (code === 'KeyB') {
@@ -173,7 +209,6 @@ export class GameEngine {
     }
     if (this.paused) return;
 
-    // Jump or toggle Ngự Kiếm Phi Hành (mid-air jump enters flying mode!)
     if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
       this.player.meditating = false;
       if (this.player.onGround) {
@@ -185,11 +220,10 @@ export class GameEngine {
         this.player.flying = true;
         this.player.vy = -120;
         sfx.jump(true);
-        this.spawnBurst(this.player.x, this.player.y, '#38bdf8', 10, 120);
+        this.spawnBurst(this.player.x, this.player.y, this.getPathAccentColor(), 10, 120);
       }
     }
 
-    // Drop down from flying / one-way platform
     if (code === 'KeyS' || code === 'ArrowDown') {
       if (this.player.flying) {
         this.player.flying = false;
@@ -203,23 +237,19 @@ export class GameEngine {
       this.cycleTarget();
       return;
     }
-
     if (code === 'KeyT') {
       this.toggleAutoFarm();
       return;
     }
-
     if (code === 'KeyQ') {
       this.useElixir();
       return;
     }
-
     if (code === 'KeyE' || code === 'KeyF') {
       this.interact();
       return;
     }
 
-    // Skill hotkeys: 1-5 OR J/K/L/U/I
     if (code === 'Digit1' || code === 'KeyJ' || code === 'Enter') this.castSkill(1);
     else if (code === 'Digit2' || code === 'KeyK') this.castSkill(2);
     else if (code === 'Digit3' || code === 'KeyL') this.castSkill(3);
@@ -259,7 +289,7 @@ export class GameEngine {
     let bestDist = Infinity;
     for (const e of this.enemies) {
       const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
-      if (d < bestDist && d < 900) {
+      if (d < bestDist && d < 920) {
         bestDist = d;
         best = e;
       }
@@ -288,31 +318,29 @@ export class GameEngine {
     const map = this.getMap();
     const p = this.player;
 
-    // Check NPC first
-    if (map.npc && Math.hypot(p.x - map.npc.x, p.y - map.npc.y) < 115) {
+    if (map.npc && Math.hypot(p.x - map.npc.x, p.y - map.npc.y) < 135) {
       this.callbacks.onToggleShop();
       return;
     }
 
-    // Check portals
     for (const portal of map.portals) {
       if (Math.hypot(p.x - portal.x, p.y - portal.y) < 95) {
         sfx.portal();
         this.loadMap(portal.targetMap, portal.targetX, portal.targetY);
         this.callbacks.onToast(`🌀 Đã truyền tống đến ${MAPS[portal.targetMap].name}!`, 'info');
-        saveProgress(this.player);
+        this.saveNow();
         return;
       }
     }
   }
 
   public travelToMap(mapId: MapId): void {
-    if (this.player.mapId === mapId) return;
+    if (!this.loggedIn || this.player.mapId === mapId) return;
     sfx.portal();
     const map = MAPS[mapId];
     this.loadMap(mapId, mapId === 'qingyun' ? 320 : 210, map.groundY);
     this.callbacks.onToast(`🌀 Đã Ngự Kiếm đến ${map.name}!`, 'info');
-    saveProgress(this.player);
+    this.saveNow();
   }
 
   public canBreakthrough(): boolean {
@@ -332,8 +360,8 @@ export class GameEngine {
     const req = getRealm(p.realmIndex).tuViRequired;
     p.tuVi -= req;
     p.realmIndex += 1;
-    p.tiemNang += 120 * p.realmIndex;
-    p.tribulationTimer = 1.1;
+    p.tiemNang += 110 * p.realmIndex;
+    p.tribulationTimer = 1.2;
 
     const newRealm = getRealm(p.realmIndex);
     this.recalcStats(true);
@@ -343,19 +371,19 @@ export class GameEngine {
     this.skyStrikes.push({
       x: p.x,
       y: p.y,
-      radius: 130,
-      color: '#fde047',
-      life: 0.75,
-      maxLife: 0.75,
+      radius: 145,
+      color: newRealm.color,
+      life: 0.8,
+      maxLife: 0.8,
       isLightning: true,
     });
-    this.spawnBurst(p.x, p.y - 30, '#fde047', 34, 290);
-    this.addFloatingText(p.x, p.y - 95, `⚡ ĐỘT PHÁ ${newRealm.name.toUpperCase()}!`, '#fde047', 21);
+    this.spawnBurst(p.x, p.y - 36, newRealm.color, 36, 300);
+    this.addFloatingText(p.x, p.y - 102, `⚡ ĐỘT PHÁ ${newRealm.name.toUpperCase()}!`, '#fde047', 20);
     this.callbacks.onToast(
-      `⚡ Độ Kiếp thành công! Tấn thăng ${newRealm.name} — Hồi đầy HP/MP & nhận thêm Tiềm Năng!`,
+      `⚡ Độ Kiếp thành công! Tấn thăng ${newRealm.name} — Hồi đầy HP/KI & nhận thêm Tiềm Năng!`,
       'realm'
     );
-    saveProgress(p);
+    this.saveNow();
   }
 
   public upgradeStat(stat: StatKey): void {
@@ -369,7 +397,7 @@ export class GameEngine {
     p.allocated[stat] += 1;
     this.recalcStats(false);
     sfx.coin();
-    saveProgress(p);
+    this.saveNow();
   }
 
   public buyOrEquipItem(itemId: string): void {
@@ -387,7 +415,7 @@ export class GameEngine {
       sfx.buy();
       this.callbacks.onToast(`Đã mua ${item.name}!`, 'gold');
       this.callbacks.onUiDirty();
-      saveProgress(p);
+      this.saveNow();
       return;
     }
 
@@ -398,12 +426,12 @@ export class GameEngine {
       this.recalcStats(false);
       sfx.coin();
       this.callbacks.onToast(`Đã trang bị ${item.name}!`, 'info');
-      saveProgress(p);
+      this.saveNow();
       return;
     }
 
     if (item.minRealm !== undefined && p.realmIndex < item.minRealm) {
-      this.callbacks.onToast(`Cần đạt cảnh giới ${getRealm(item.minRealm).shortName}!`, 'danger');
+      this.callbacks.onToast(`Cần đạt cảnh giới ${getRealm(item.minRealm).name}!`, 'danger');
       return;
     }
 
@@ -418,7 +446,7 @@ export class GameEngine {
     this.recalcStats(false);
     sfx.buy();
     this.callbacks.onToast(`Đã mua & trang bị ${item.name}!`, 'gold');
-    saveProgress(p);
+    this.saveNow();
   }
 
   public useElixir(): void {
@@ -435,33 +463,31 @@ export class GameEngine {
     p.hp = Math.min(this.stats.maxHp, p.hp + healHp);
     p.mp = Math.min(this.stats.maxMp, p.mp + healMp);
     sfx.elixir();
-    this.addFloatingText(p.x, p.y - 68, `+${healHp} HP · +${healMp} MP`, '#4ade80', 14);
-    this.spawnBurst(p.x, p.y - 30, '#4ade80', 14, 140);
+    this.addFloatingText(p.x, p.y - 76, `+${healHp} HP · +${healMp} KI`, '#4ade80', 14);
+    this.spawnBurst(p.x, p.y - 36, '#4ade80', 14, 140);
     this.callbacks.onUiDirty();
   }
 
   public castSkill(slot: SkillSlotIndex): void {
-    const def = SKILL_MAP.get(slot);
-    if (!def) return;
     const p = this.player;
+    const def = getSkillForPath(p.path, slot);
 
     if (p.realmIndex < def.unlockRealm) {
       this.callbacks.onToast(
-        `Cần Đột Phá lên ${getRealm(def.unlockRealm).shortName} để mở ${def.name}!`,
+        `Cần Đột Phá lên ${getRealm(def.unlockRealm).name} để mở ${def.name}!`,
         'info'
       );
       return;
     }
 
     if (slot === 3) {
-      // Toggle Tụ Linh Tĩnh Tâm (NRO Gồng KI!)
       if (p.skillCooldowns[3] > 0) return;
       p.meditating = !p.meditating;
       p.skillCooldowns[3] = def.cooldown;
       if (p.meditating) {
         p.vx = 0;
         sfx.meditate();
-        this.addFloatingText(p.x, p.y - 72, '☯️ TỤ LINH KHÍ', '#4ade80', 14);
+        this.addFloatingText(p.x, p.y - 82, `${def.icon} ${def.name.toUpperCase()}`, def.color, 14);
       }
       return;
     }
@@ -475,7 +501,7 @@ export class GameEngine {
 
     if (p.skillCooldowns[slot] > 0) return;
     if (p.mp < def.mpCost) {
-      this.addFloatingText(p.x, p.y - 68, 'Thiếu Linh Lực! (Bấm 3 gồng KI)', '#38bdf8', 13);
+      this.addFloatingText(p.x, p.y - 74, 'Thiếu Linh Lực! (Bấm 3 gồng KI)', '#38bdf8', 13);
       return;
     }
 
@@ -488,23 +514,21 @@ export class GameEngine {
     }
 
     if (slot === 2) {
-      // Vạn Kiếm Quy Tông: 5 piercing flying swords toward locked target or facing direction
       sfx.flyingSwords();
-      p.attackAnimTimer = 0.22;
-      const originX = p.x + p.facing * 20;
-      const originY = p.y - 34;
+      p.attackAnimTimer = 0.28;
+      const originX = p.x + p.facing * 24;
+      const originY = p.y - 42;
       const baseAngle = target
         ? Math.atan2(target.y - target.height * 0.5 - originY, target.x - originX)
         : p.facing === 1
           ? 0
           : Math.PI;
 
-      const swordColor = this.getEquippedSwordGlow();
       for (let i = 0; i < 5; i++) {
         const offsetAngle = (i - 2) * 0.085;
         const ang = baseAngle + offsetAngle;
-        const speed = 700 + i * 22;
-        const dmg = this.rollDamage(0.92);
+        const speed = 710 + i * 22;
+        const dmg = this.rollDamage(0.95);
         this.projectiles.push({
           uid: this.nextUid++,
           fromPlayer: true,
@@ -517,7 +541,7 @@ export class GameEngine {
           radius: 13,
           damage: dmg.amount,
           isCrit: dmg.isCrit,
-          color: swordColor,
+          color: def.color,
           life: 0.95,
           maxLife: 0.95,
           pierce: 4,
@@ -526,79 +550,76 @@ export class GameEngine {
       }
       this.camera.shake = Math.max(this.camera.shake, 4);
     } else if (slot === 4) {
-      // Thái Cực Kiếm Trận: Sky thunder sword array at target (or ahead of hero)
       sfx.thunder();
-      p.attackAnimTimer = 0.25;
-      const strikeX = target ? target.x : p.x + p.facing * 180;
+      p.attackAnimTimer = 0.3;
+      const strikeX = target ? target.x : p.x + p.facing * 190;
       const strikeY = target ? target.y : p.y;
-      const radius = 155;
+      const radius = 160;
 
       this.skyStrikes.push({
         x: strikeX,
         y: strikeY,
         radius,
-        color: '#c084fc',
-        life: 0.55,
-        maxLife: 0.55,
+        color: def.color,
+        life: 0.58,
+        maxLife: 0.58,
         isLightning: true,
       });
       this.camera.shake = Math.max(this.camera.shake, 9);
-      this.spawnBurst(strikeX, strikeY - 30, '#c084fc', 26, 260);
+      this.spawnBurst(strikeX, strikeY - 34, def.color, 26, 260);
 
       for (const e of [...this.enemies]) {
         if (Math.hypot(e.x - strikeX, e.y - strikeY) <= radius + e.width * 0.5) {
-          const dmg = this.rollDamage(2.65);
+          const dmg = this.rollDamage(2.7);
           this.damageEnemy(e, dmg.amount, dmg.isCrit, 280);
         }
       }
     } else if (slot === 5) {
-      // Kiếm Ý Hóa Thần (Transformation Buff)
       sfx.ascend();
       p.ascendTimer = 12;
       p.ascendTick = 0;
       this.recalcStats(false);
       this.camera.shake = Math.max(this.camera.shake, 9);
-      this.spawnBurst(p.x, p.y - 34, '#facc15', 30, 260);
-      this.addFloatingText(p.x, p.y - 86, '🔥 KIẾM Ý HÓA THẦN!', '#facc15', 19);
+      this.spawnBurst(p.x, p.y - 42, def.color, 32, 260);
+      this.addFloatingText(p.x, p.y - 96, `${def.icon} ${def.name.toUpperCase()}!`, def.color, 19);
     }
   }
 
   private performSwordCombo(): void {
     const p = this.player;
     const target = this.getTargetEnemy();
-    if (target && Math.hypot(target.x - p.x, target.y - p.y) < 360) {
+    if (target && Math.hypot(target.x - p.x, target.y - p.y) < 380) {
       p.facing = target.x >= p.x ? 1 : -1;
     }
 
-    p.attackTimer = 0.34 / this.stats.attackSpeed;
-    p.attackAnimTimer = 0.19;
+    p.attackTimer = 0.36 / this.stats.attackSpeed;
+    p.attackAnimTimer = 0.28;
     p.comboResetTimer = 1.1;
 
     const step = p.comboStep;
     p.comboStep = ((p.comboStep + 1) % 3) as 0 | 1 | 2;
     sfx.slash(step);
 
-    const swordGlow = this.getEquippedSwordGlow();
-    const reach = step === 2 ? 128 : 98;
+    const glow = this.getEquippedSwordGlow();
+    const reach = step === 2 ? 132 : 102;
     this.slashes.push({
-      x: p.x + p.facing * 26,
-      y: p.y - 34,
+      x: p.x + p.facing * 30,
+      y: p.y - 42,
       facing: p.facing,
       radius: reach,
-      color: step === 2 ? '#fde047' : swordGlow,
+      color: step === 2 ? '#fde047' : glow,
       style: step === 0 ? 'slash' : step === 1 ? 'thrust' : 'spin',
-      life: 0.16,
-      maxLife: 0.16,
+      life: 0.17,
+      maxLife: 0.17,
     });
 
-    // Melee cleave in front of hero
     let hitMelee = false;
-    const mult = step === 2 ? 1.45 : step === 1 ? 1.1 : 1.0;
+    const mult = step === 2 ? 1.48 : step === 1 ? 1.12 : 1.0;
     for (const e of [...this.enemies]) {
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const inFront = step === 2 ? Math.abs(dx) < reach : dx * p.facing > -24 && Math.abs(dx) < reach;
-      if (inFront && Math.abs(dy) < 92) {
+      const inFront = step === 2 ? Math.abs(dx) < reach : dx * p.facing > -26 && Math.abs(dx) < reach;
+      if (inFront && Math.abs(dy) < 96) {
         hitMelee = true;
         const dmg = this.rollDamage(mult);
         this.damageEnemy(e, dmg.amount, dmg.isCrit, step === 2 ? 230 : 120);
@@ -606,18 +627,17 @@ export class GameEngine {
       }
     }
 
-    // Combo finisher OR ranged sword-qi wave when target is slightly farther (great for keyboard play!)
     if (step === 2 || !hitMelee) {
-      const ox = p.x + p.facing * 24;
-      const oy = p.y - 34;
+      const ox = p.x + p.facing * 26;
+      const oy = p.y - 42;
       const ang =
-        target && Math.hypot(target.x - p.x, target.y - p.y) < 460
+        target && Math.hypot(target.x - p.x, target.y - p.y) < 470
           ? Math.atan2(target.y - target.height * 0.5 - oy, target.x - ox)
           : p.facing === 1
             ? 0
             : Math.PI;
-      const spd = 620;
-      const dmg = this.rollDamage(step === 2 ? 1.15 : 0.72);
+      const spd = 630;
+      const dmg = this.rollDamage(step === 2 ? 1.18 : 0.74);
       this.projectiles.push({
         uid: this.nextUid++,
         fromPlayer: true,
@@ -630,7 +650,7 @@ export class GameEngine {
         radius: 12,
         damage: dmg.amount,
         isCrit: dmg.isCrit,
-        color: step === 2 ? '#fde047' : swordGlow,
+        color: step === 2 ? '#fde047' : glow,
         life: 0.45,
         maxLife: 0.45,
         pierce: 2,
@@ -639,9 +659,13 @@ export class GameEngine {
     }
   }
 
+  public getPathAccentColor(): string {
+    return CULTIVATION_PATHS[this.player.path].primaryColor;
+  }
+
   private getEquippedSwordGlow(): string {
     const swd = this.player.equipment.sword ? ITEM_MAP.get(this.player.equipment.sword) : null;
-    return swd?.visual?.swordGlow ?? '#38bdf8';
+    return swd?.visual?.swordGlow ?? this.getPathAccentColor();
   }
 
   private rollDamage(mult: number): { amount: number; isCrit: boolean } {
@@ -652,9 +676,10 @@ export class GameEngine {
   }
 
   public update(dt: number): void {
-    if (this.paused) return;
     const cdt = Math.min(dt, 0.05);
     this.time += cdt;
+    if (this.paused || !this.loggedIn) return;
+
     this.dropThroughTimer = Math.max(0, this.dropThroughTimer - cdt);
 
     const wasAscended = this.player.ascendTimer > 0;
@@ -668,27 +693,24 @@ export class GameEngine {
     this.updateLoot(cdt);
     this.updateEffects(cdt);
 
-    // Maintain enemy population on current map
     const map = this.getMap();
     this.spawnTimer -= cdt;
     if (this.spawnTimer <= 0) {
-      this.spawnTimer = 1.9;
+      this.spawnTimer = 1.85;
       const normalCount = this.enemies.filter((e) => !e.isBoss).length;
       if (normalCount < 10) {
         this.spawnMapEnemy(map, false);
       }
     }
 
-    // Autosave
     this.saveTimer += cdt;
-    if (this.saveTimer >= 7) {
+    if (this.saveTimer >= 6) {
       this.saveTimer = 0;
-      saveProgress(this.player);
+      this.saveNow();
     }
 
-    // Smooth camera clamped to map
     const targetCamX = this.player.x;
-    const targetCamY = this.player.y - 110;
+    const targetCamY = this.player.y - 115;
     this.camera.x += (targetCamX - this.camera.x) * Math.min(1, cdt * 7.5);
     this.camera.y += (targetCamY - this.camera.y) * Math.min(1, cdt * 6);
     this.camera.shake = Math.max(0, this.camera.shake - cdt * 26);
@@ -700,6 +722,7 @@ export class GameEngine {
 
     p.attackTimer = Math.max(0, p.attackTimer - dt);
     p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+    p.hurtAnimTimer = Math.max(0, p.hurtAnimTimer - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     p.tribulationTimer = Math.max(0, p.tribulationTimer - dt);
 
@@ -712,7 +735,6 @@ export class GameEngine {
       p.skillCooldowns[k] = Math.max(0, p.skillCooldowns[k] - dt);
     }
 
-    // Input direction
     let moveX = 0;
     let moveY = 0;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveX -= 1;
@@ -720,7 +742,6 @@ export class GameEngine {
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveY -= 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveY += 1;
 
-    // Auto-Farm AI (when enabled and player isn't pressing movement keys)
     if (p.autoFarm && moveX === 0 && moveY === 0) {
       this.runAutoFarmStep(dt);
     } else {
@@ -737,18 +758,12 @@ export class GameEngine {
 
       if (p.flying) {
         p.vy = moveY * this.stats.moveSpeed * 0.92;
-        if (moveY === 0) {
-          p.vy = Math.sin(this.time * 4) * 14;
-        }
-        // Subtle MP drain while sword-flying (like NRO Khinh Công)
-        p.mp = Math.max(0, p.mp - 3.5 * dt);
-        if (p.mp <= 0.5) {
-          p.flying = false;
-        }
-        // Sword flight particles
+        if (moveY === 0) p.vy = Math.sin(this.time * 4) * 14;
+        p.mp = Math.max(0, p.mp - 3.2 * dt);
+        if (p.mp <= 0.5) p.flying = false;
         if (Math.random() < 0.45) {
           this.particles.push({
-            x: p.x - p.facing * 14,
+            x: p.x - p.facing * 16,
             y: p.y + 2,
             vx: -p.vx * 0.25 + (Math.random() - 0.5) * 30,
             vy: 15 + Math.random() * 20,
@@ -762,23 +777,19 @@ export class GameEngine {
         p.vy += GRAVITY * dt;
       }
 
-      // Hold 1 / J to auto-combo
       if ((this.keys.has('Digit1') || this.keys.has('KeyJ')) && p.attackTimer <= 0 && !p.meditating) {
         this.performSwordCombo();
       }
     }
 
-    // Apply position & platform collision
     const prevY = p.y;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
     p.x = Math.max(40, Math.min(map.width - 40, p.x));
     p.y = Math.max(95, p.y);
-
     p.onGround = false;
 
-    // Ground collision
     if (p.y >= map.groundY) {
       p.y = map.groundY;
       p.vy = 0;
@@ -786,10 +797,9 @@ export class GameEngine {
       if (moveY >= 0) p.flying = false;
     }
 
-    // One-way platform landing
     if (!p.flying && p.vy >= 0 && this.dropThroughTimer <= 0) {
       for (const plat of map.platforms) {
-        const withinX = p.x >= plat.x - 12 && p.x <= plat.x + plat.w + 12;
+        const withinX = p.x >= plat.x - 14 && p.x <= plat.x + plat.w + 14;
         if (withinX && prevY <= plat.y + 8 && p.y >= plat.y) {
           p.y = plat.y;
           p.vy = 0;
@@ -803,43 +813,42 @@ export class GameEngine {
       p.walkCycle += dt * 11;
     }
 
-    // Passive & Meditation & Safe Zone Regen
     const inSafe = map.safeZoneMaxX !== undefined && p.x <= map.safeZoneMaxX;
     if (p.meditating) {
       p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.maxHp * 0.14 * dt);
-      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.22 * dt);
+      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.22 * this.stats.mpRegenMult * dt);
       if (Math.random() < 0.45) {
         this.particles.push({
-          x: p.x + (Math.random() - 0.5) * 48,
+          x: p.x + (Math.random() - 0.5) * 52,
           y: p.y - 4,
           vx: (Math.random() - 0.5) * 16,
           vy: -65 - Math.random() * 55,
           radius: 3.2,
-          color: '#4ade80',
+          color: getSkillForPath(p.path, 3).color,
           life: 0.55,
           maxLife: 0.55,
         });
       }
     } else if (inSafe) {
       p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.maxHp * 0.18 * dt);
-      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.24 * dt);
+      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.24 * this.stats.mpRegenMult * dt);
     } else if (!p.flying) {
-      p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.maxHp * 0.014 * dt);
-      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.045 * dt);
+      p.hp = Math.min(this.stats.maxHp, p.hp + this.stats.maxHp * 0.015 * dt);
+      p.mp = Math.min(this.stats.maxMp, p.mp + this.stats.maxMp * 0.048 * this.stats.mpRegenMult * dt);
     }
 
-    // Active Skill 5: Kiếm Ý Hóa Thần orbiting spirit swords auto-strike nearby foes
     if (p.ascendTimer > 0) {
       p.ascendTimer = Math.max(0, p.ascendTimer - dt);
       p.ascendTick -= dt;
+      const auraCol = getSkillForPath(p.path, 5).color;
       if (Math.random() < 0.5) {
         this.particles.push({
-          x: p.x + (Math.random() - 0.5) * 38,
-          y: p.y - Math.random() * 52,
+          x: p.x + (Math.random() - 0.5) * 42,
+          y: p.y - Math.random() * 64,
           vx: (Math.random() - 0.5) * 24,
-          vy: -75 - Math.random() * 50,
-          radius: 3,
-          color: '#fde047',
+          vy: -78 - Math.random() * 50,
+          radius: 3.2,
+          color: auraCol,
           life: 0.35,
           maxLife: 0.35,
         });
@@ -847,8 +856,8 @@ export class GameEngine {
       if (p.ascendTick <= 0) {
         p.ascendTick = 0.42;
         for (const e of [...this.enemies]) {
-          if (Math.hypot(e.x - p.x, e.y - p.y) < 165) {
-            const dmg = this.rollDamage(0.6);
+          if (Math.hypot(e.x - p.x, e.y - p.y) < 175) {
+            const dmg = this.rollDamage(0.62);
             this.damageEnemy(e, dmg.amount, dmg.isCrit, 80);
           }
         }
@@ -858,26 +867,18 @@ export class GameEngine {
 
   private runAutoFarmStep(dt: number): void {
     const p = this.player;
-    // Use elixir if low HP
-    if (p.hp < this.stats.maxHp * 0.35 && p.elixirs > 0) {
-      this.useElixir();
-    }
-    // Meditate if low HP or MP and no immediate danger
+    if (p.hp < this.stats.maxHp * 0.35 && p.elixirs > 0) this.useElixir();
     if ((p.mp < this.stats.maxMp * 0.2 || p.hp < this.stats.maxHp * 0.4) && !p.meditating) {
       const closestDist = this.enemies.reduce(
         (min, e) => Math.min(min, Math.hypot(e.x - p.x, e.y - p.y)),
         Infinity
       );
-      if (closestDist > 180) {
-        p.meditating = true;
-      }
+      if (closestDist > 180) p.meditating = true;
     }
     if (p.meditating) {
       p.vx = 0;
       p.vy = p.flying ? 0 : p.vy + GRAVITY * dt;
-      if (p.hp >= this.stats.maxHp * 0.85 && p.mp >= this.stats.maxMp * 0.85) {
-        p.meditating = false;
-      }
+      if (p.hp >= this.stats.maxHp * 0.85 && p.mp >= this.stats.maxMp * 0.85) p.meditating = false;
       return;
     }
 
@@ -893,33 +894,19 @@ export class GameEngine {
     const dist = Math.hypot(dx, dy);
     p.facing = dx >= 0 ? 1 : -1;
 
-    // Fly automatically if target is high above
-    if (dy < -75 && p.mp > 12) {
-      p.flying = true;
-    } else if (dy > 40 && p.flying) {
-      p.flying = false;
-    }
+    if (dy < -75 && p.mp > 12) p.flying = true;
+    else if (dy > 40 && p.flying) p.flying = false;
 
-    if (Math.abs(dx) > 80) {
-      p.vx = Math.sign(dx) * this.stats.moveSpeed * 0.92;
-    } else {
-      p.vx = 0;
-    }
+    p.vx = Math.abs(dx) > 84 ? Math.sign(dx) * this.stats.moveSpeed * 0.92 : 0;
+    p.vy = p.flying ? (Math.abs(dy) > 24 ? Math.sign(dy) * this.stats.moveSpeed * 0.8 : 0) : p.vy + GRAVITY * dt;
 
-    if (p.flying) {
-      p.vy = Math.abs(dy) > 24 ? Math.sign(dy) * this.stats.moveSpeed * 0.8 : 0;
-    } else {
-      p.vy += GRAVITY * dt;
-    }
-
-    // Cast skills smartly
     if (p.realmIndex >= 2 && p.skillCooldowns[5] <= 0 && p.mp >= 48 && p.ascendTimer <= 0) {
       this.castSkill(5);
-    } else if (p.realmIndex >= 1 && p.skillCooldowns[4] <= 0 && p.mp >= 34 && dist < 340) {
+    } else if (p.realmIndex >= 1 && p.skillCooldowns[4] <= 0 && p.mp >= 34 && dist < 350) {
       this.castSkill(4);
-    } else if (p.skillCooldowns[2] <= 0 && p.mp >= 18 && dist < 420) {
+    } else if (p.skillCooldowns[2] <= 0 && p.mp >= 18 && dist < 430) {
       this.castSkill(2);
-    } else if (p.attackTimer <= 0 && dist < 240) {
+    } else if (p.attackTimer <= 0 && dist < 245) {
       this.performSwordCombo();
     }
   }
@@ -933,10 +920,9 @@ export class GameEngine {
     const dir = enemy.x >= this.player.x ? 1 : -1;
     enemy.knockVx += dir * knockback * (enemy.isBoss ? 0.2 : 1);
 
-    // NRO-style: EVERY hit gives a bit of Tu Vi & Tiem Nang!
-    const hitGain = Math.max(1, Math.round(enemy.tuVi * 0.04));
+    const hitGain = Math.max(1, Math.round(enemy.tuVi * 0.05));
     this.player.tuVi += hitGain;
-    this.player.tiemNang += Math.max(1, Math.round(hitGain * 0.7));
+    this.player.tiemNang += Math.max(1, Math.round(hitGain * 0.72));
 
     if (this.stats.lifeSteal > 0) {
       this.player.hp = Math.min(this.stats.maxHp, this.player.hp + finalDmg * this.stats.lifeSteal);
@@ -953,9 +939,7 @@ export class GameEngine {
     if (isCrit) this.camera.shake = Math.max(this.camera.shake, 4.5);
     this.spawnBurst(enemy.x, enemy.y - enemy.height * 0.5, isCrit ? '#fde047' : enemy.color, isCrit ? 9 : 5, 145);
 
-    if (enemy.hp <= 0) {
-      this.onEnemyKilled(enemy);
-    }
+    if (enemy.hp <= 0) this.onEnemyKilled(enemy);
   }
 
   private onEnemyKilled(enemy: EnemyEntity): void {
@@ -963,9 +947,7 @@ export class GameEngine {
     if (idx !== -1) this.enemies.splice(idx, 1);
 
     const p = this.player;
-    if (p.targetEnemyUid === enemy.uid) {
-      p.targetEnemyUid = null;
-    }
+    if (p.targetEnemyUid === enemy.uid) p.targetEnemyUid = null;
 
     p.kills += 1;
     p.tuVi += enemy.tuVi;
@@ -987,12 +969,10 @@ export class GameEngine {
       12
     );
 
-    // Notify when ready for breakthrough
     if (this.canBreakthrough() && p.tuVi - enemy.tuVi < getRealm(p.realmIndex).tuViRequired) {
       this.callbacks.onToast('⚡ Tu Vi đã viên mãn! Bấm C để Độ Kiếp Đột Phá Cảnh Giới!', 'realm');
     }
 
-    // Drop spirit stones
     const count = enemy.isBoss ? 8 : 2;
     const each = Math.max(1, Math.round(enemy.spiritStones / count));
     for (let i = 0; i < count; i++) {
@@ -1023,13 +1003,11 @@ export class GameEngine {
 
     this.spawnBurst(enemy.x, enemy.y - enemy.height * 0.5, enemy.color, enemy.isBoss ? 30 : 12, 220);
 
-    // Spawn Boss on current map every BOSS_KILL_THRESHOLD kills
     const hasBoss = this.enemies.some((e) => e.isBoss);
     if (!hasBoss && p.killsSinceBoss >= BOSS_KILL_THRESHOLD) {
       p.killsSinceBoss = 0;
       this.spawnBoss();
     }
-
     this.callbacks.onUiDirty();
   }
 
@@ -1042,11 +1020,12 @@ export class GameEngine {
     const dmg = Math.max(1, Math.round(rawDmg - this.stats.def * 0.65));
     p.hp -= dmg;
     p.invulnTimer = 0.3;
+    p.hurtAnimTimer = 0.22;
     p.meditating = false;
     this.camera.shake = Math.max(this.camera.shake, 5);
     sfx.hurt();
-    this.addFloatingText(p.x, p.y - 66, `-${dmg}`, '#f87171', 15);
-    this.spawnBurst(p.x, p.y - 30, '#f87171', 7, 130);
+    this.addFloatingText(p.x, p.y - 78, `-${dmg}`, '#f87171', 15);
+    this.spawnBurst(p.x, p.y - 36, '#f87171', 7, 130);
 
     if (p.hp <= 0) {
       const lost = Math.min(p.spiritStones, Math.floor(p.spiritStones * 0.1));
@@ -1061,7 +1040,7 @@ export class GameEngine {
           : '💀 Trọng thương! Được đưa về Thanh Vân Sơn hồi phục.',
         'danger'
       );
-      saveProgress(p);
+      this.saveNow();
     }
   }
 
@@ -1084,11 +1063,7 @@ export class GameEngine {
 
       if (!playerInSafe && dist < aggroRange) {
         e.facing = dx >= 0 ? 1 : -1;
-        if (Math.abs(dx) > e.attackRange * 0.78) {
-          e.vx = Math.sign(dx) * e.speed;
-        } else {
-          e.vx = 0;
-        }
+        e.vx = Math.abs(dx) > e.attackRange * 0.78 ? Math.sign(dx) * e.speed : 0;
 
         if (e.flying) {
           const desiredY = Math.min(map.groundY - 60, Math.max(180, p.y - 45));
@@ -1101,7 +1076,7 @@ export class GameEngine {
           e.attackTimer = e.attackCooldown;
           if (e.ranged) {
             const oy = e.y - e.height * 0.5;
-            const ang = Math.atan2(p.y - 34 - oy, p.x - e.x);
+            const ang = Math.atan2(p.y - 42 - oy, p.x - e.x);
             const shots = e.isBoss ? 3 : 1;
             for (let s = 0; s < shots; s++) {
               const spread = shots === 1 ? 0 : (s - 1) * 0.22;
@@ -1134,17 +1109,12 @@ export class GameEngine {
         }
         e.facing = e.patrolDir;
         e.vx = e.patrolDir * e.speed * 0.35;
-        if (e.flying) {
-          e.vy = Math.sin(this.time * 2.5 + e.uid) * 35;
-        } else {
-          e.vy += GRAVITY * dt;
-        }
+        e.vy = e.flying ? Math.sin(this.time * 2.5 + e.uid) * 35 : e.vy + GRAVITY * dt;
       }
 
       e.x += (e.vx + e.knockVx) * dt;
       e.y += e.vy * dt;
 
-      // Clamp to combat zone
       if (e.x < minEnemyX) {
         e.x = minEnemyX;
         e.patrolDir = 1;
@@ -1191,7 +1161,6 @@ export class GameEngine {
             maxLife: 0.16,
           });
         }
-
         let removed = false;
         for (const e of [...this.enemies]) {
           if (proj.hitUids?.has(e.uid)) continue;
@@ -1220,7 +1189,7 @@ export class GameEngine {
           this.projectiles.splice(i, 1);
           continue;
         }
-        if (Math.hypot(p.x - proj.x, p.y - 32 - proj.y) <= proj.radius + 20) {
+        if (Math.hypot(p.x - proj.x, p.y - 40 - proj.y) <= proj.radius + 22) {
           this.damagePlayer(proj.damage);
           this.projectiles.splice(i, 1);
         }
@@ -1250,30 +1219,29 @@ export class GameEngine {
         drop.vy = 0;
       }
 
-      // Auto-magnet when nearby
       const dx = p.x - drop.x;
-      const dy = p.y - 26 - drop.y;
+      const dy = p.y - 34 - drop.y;
       const dist = Math.hypot(dx, dy) || 1;
-      if (dist < 175) {
+      if (dist < 185) {
         drop.x += (dx / dist) * 440 * dt;
         drop.y += (dy / dist) * 440 * dt;
       }
 
-      if (dist < 34) {
+      if (dist < 36) {
         if (drop.kind === 'stone') {
           p.spiritStones += drop.value;
           sfx.coin();
-          this.addFloatingText(p.x, p.y - 62, `+${drop.value} Linh Thạch`, '#fde047', 12);
+          this.addFloatingText(p.x, p.y - 72, `+${drop.value} Linh Thạch`, '#fde047', 12);
         } else if (drop.kind === 'elixir') {
           p.elixirs += drop.value;
           sfx.elixir();
-          this.addFloatingText(p.x, p.y - 62, `+${drop.value} Linh Đan!`, '#4ade80', 14);
+          this.addFloatingText(p.x, p.y - 72, `+${drop.value} Linh Đan!`, '#4ade80', 14);
         } else {
           const heal = Math.round(this.stats.maxHp * drop.value);
           p.hp = Math.min(this.stats.maxHp, p.hp + heal);
           p.mp = Math.min(this.stats.maxMp, p.mp + Math.round(this.stats.maxMp * drop.value));
           sfx.elixir();
-          this.addFloatingText(p.x, p.y - 62, `+${heal} Sinh/Linh Lực`, '#38bdf8', 12);
+          this.addFloatingText(p.x, p.y - 72, `+${heal} Sinh/Linh Lực`, '#38bdf8', 12);
         }
         this.loot.splice(i, 1);
         this.callbacks.onUiDirty();
@@ -1321,14 +1289,17 @@ export class GameEngine {
       x = Math.min(maxX, Math.max(minX, this.player.x + (Math.random() < 0.5 ? 420 : -420)));
     }
     const y = tpl.flying ? map.groundY - 140 - Math.random() * 140 : map.groundY;
-    this.enemies.push(this.instantiateEnemy(tpl, x, y, 1));
+    // Scale enemies gently on Tianjie for high realms (Long Đạo -> Quy Khư)
+    const realmScale = map.id === 'tianjie' && this.player.realmIndex >= 8 ? 1 + (this.player.realmIndex - 7) * 0.45 : 1;
+    this.enemies.push(this.instantiateEnemy(tpl, x, y, realmScale));
   }
 
   private spawnBoss(): void {
     const map = this.getMap();
     const tpl = ENEMY_TEMPLATES[map.bossId];
     if (!tpl) return;
-    const scale = 1 + this.player.bossKills * 0.18;
+    const realmBoost = map.id === 'tianjie' && this.player.realmIndex >= 8 ? (this.player.realmIndex - 7) * 0.55 : 0;
+    const scale = 1 + this.player.bossKills * 0.18 + realmBoost;
     const minX = (map.safeZoneMaxX ?? 220) + 200;
     const x = Math.min(map.width - 260, Math.max(minX, this.player.x + this.player.facing * 320));
     const y = tpl.flying ? map.groundY - 160 : map.groundY;

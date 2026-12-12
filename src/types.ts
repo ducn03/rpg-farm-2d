@@ -1,21 +1,54 @@
+export type CultivationPath = 'tien' | 'ma' | 'yeu';
 export type EquipmentSlot = 'sword' | 'robe' | 'relic';
 export type ItemCategory = EquipmentSlot | 'consumable';
 export type StatKey = 'hp' | 'mp' | 'atk' | 'def' | 'crit';
 export type SkillSlotIndex = 1 | 2 | 3 | 4 | 5;
 export type MapId = 'qingyun' | 'youming' | 'tianjie';
 
+export interface PathDefinition {
+  id: CultivationPath;
+  name: string;
+  title: string;
+  tagline: string;
+  description: string;
+  primaryColor: string;
+  accentColor: string;
+  auraColor: string;
+  perks: string[];
+  bonuses: {
+    hpMult: number;
+    mpMult: number;
+    atkMult: number;
+    defMult: number;
+    critBonus: number;
+    attackSpeedBonus: number;
+    moveSpeedBonus: number;
+    lifeStealBonus: number;
+    mpRegenMult: number;
+  };
+  skillOverrides: Record<
+    SkillSlotIndex,
+    {
+      name: string;
+      icon: string;
+      description: string;
+      color: string;
+    }
+  >;
+}
+
 export interface RealmDefinition {
   index: number;
   name: string;
   shortName: string;
-  tuViRequired: number; // Cultivation XP required to attempt breakthrough
+  tuViRequired: number;
   color: string;
   auraColor: string;
   bonusHp: number;
   bonusMp: number;
   bonusAtk: number;
   bonusDef: number;
-  orbitSwords: number; // Cosmetic + passive spirit swords hovering behind hero
+  orbitSwords: number;
 }
 
 export interface ItemBonus {
@@ -84,7 +117,6 @@ export interface Portal {
   targetX: number;
   targetY: number;
   label: string;
-  minRealm?: number;
 }
 
 export interface MapNpc {
@@ -102,7 +134,7 @@ export interface MapDefinition {
   width: number;
   height: number;
   groundY: number;
-  safeZoneMaxX?: number; // Left side safe village sanctuary
+  safeZoneMaxX?: number;
   bgImage: string;
   skyTop: string;
   skyBottom: string;
@@ -140,8 +172,8 @@ export interface EnemyTemplate {
   atk: number;
   def: number;
   speed: number;
-  tuVi: number; // Cultivation power gained on kill
-  tiemNang: number; // Potential points gained on kill
+  tuVi: number;
+  tiemNang: number;
   spiritStonesMin: number;
   spiritStonesMax: number;
   ranged?: boolean;
@@ -159,9 +191,14 @@ export interface PlayerStats {
   moveSpeed: number;
   attackSpeed: number;
   lifeSteal: number;
+  mpRegenMult: number;
 }
 
 export interface PlayerState {
+  accountId: string;
+  characterName: string;
+  path: CultivationPath;
+
   x: number;
   y: number;
   vx: number;
@@ -175,11 +212,11 @@ export interface PlayerState {
 
   realmIndex: number;
   tuVi: number;
-  tiemNang: number; // Spendable potential points (NRO style!)
-  spiritStones: number; // Linh Thạch (currency)
+  tiemNang: number;
+  spiritStones: number;
   hp: number;
   mp: number;
-  elixirs: number; // Linh Đan (NRO Đậu Thần!)
+  elixirs: number;
 
   allocated: Record<StatKey, number>;
   equipment: Record<EquipmentSlot, string | null>;
@@ -189,16 +226,16 @@ export interface PlayerState {
   bossKills: number;
   killsSinceBoss: number;
 
-  // Combat & Animation timers
   targetEnemyUid: number | null;
   comboStep: 0 | 1 | 2;
   comboResetTimer: number;
   attackTimer: number;
   attackAnimTimer: number;
+  hurtAnimTimer: number;
   invulnTimer: number;
-  ascendTimer: number; // Skill 5: Kiếm Ý Hóa Thần buff duration
+  ascendTimer: number;
   ascendTick: number;
-  tribulationTimer: number; // Visual lightning effect on breakthrough
+  tribulationTimer: number;
   walkCycle: number;
   skillCooldowns: Record<SkillSlotIndex, number>;
 }
@@ -312,8 +349,14 @@ export interface SlashEffect {
   maxLife: number;
 }
 
-export interface SaveData {
-  version: number;
+export interface AccountSaveFile {
+  version: 3;
+  accountId: string;
+  username: string;
+  passwordHash: string; // Lightweight local hash (empty string = quick login)
+  characterName: string;
+  path: CultivationPath;
+  updatedAt: number;
   mapId: MapId;
   realmIndex: number;
   tuVi: number;

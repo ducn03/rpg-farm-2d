@@ -1,23 +1,16 @@
-# Ngự Kiếm Tu Tiên 2D
+# Ngự Kiếm Tu Tiên 2D — Tiên · Ma · Yêu
 
-Game **Tiên Hiệp / Kiếm Hiệp 2D màn hình ngang** chơi **100% bằng bàn phím** (phong cách Ngọc Rồng Online), kết hợp **nhân vật 2D Anime khung xương đổi ngoại hình theo trang bị/cảnh giới** + **nền bản đồ & avatar Boss/NPC vẽ bằng AI**.
+Game **Tiên Hiệp / Kiếm Hiệp 2D đi ngang** chơi **100% bằng bàn phím** (phong cách Ngọc Rồng Online), sử dụng **sprite sheet pixel art vẽ tay thủ công (CC0 — LuizMelo)** cho 3 thể hệ nhân vật & Tiên Bảo Các, kết hợp hệ thống **Tài Khoản · Đăng Nhập · Xuất/Nhập File Save `.json`** và **16 Đại Cảnh Giới**.
 
-## Điều khiển (không cần dùng chuột)
-- **`A / D`** hoặc **`← / →`**: Di chuyển trái / phải
-- **`W`** / **`↑`** / **`Space`**: Nhảy · bấm thêm lần nữa trên không để **Ngự Kiếm Phi Hành** bay tự do!
-- **`S`** / **`↓`**: Đáp nhanh xuống / nhảy xuống bậc dưới
-- **`Tab`**: Khóa & chuyển mục tiêu yêu thú gần nhất
-- **5 Chiêu thức (`1`–`5` hoặc `J / K / L / U / I`):**
-  1. `1 / J` — **Kiếm Khí Trảm**: Liên hoàn 3 thức kiếm + phóng kiếm khí theo mục tiêu khóa
-  2. `2 / K` — **Vạn Kiếm Quy Tông**: Phóng loạt 5 thanh phi kiếm xuyên thấu
-  3. `3 / L` — **Tụ Linh Tĩnh Tâm**: Gồng linh khí (kiểu gồng KI NRO) hồi nhanh HP & KI
-  4. `4 / U` — **Thái Cực Kiếm Trận**: Giáng thiên lôi kiếm trận AOE xuống mục tiêu
-  5. `5 / I` — **Kiếm Ý Hóa Thần**: Bật hào quang Tiên Đế 12s, tăng 75% Công + phi kiếm hộ thể tự chém
-- **`Q`**: Uống **Linh Đan** (hồi 60% HP & KI tức thì)
-- **`T`**: Bật / tắt **Tự Động Tu Luyện (Auto-Farm)**
-- **`E / F`**: Tương tác Trưởng Lão / Cổng Truyền Tống
-- **`B`**: Mở **Tiên Bảo Các** (mua Phi Kiếm, Đạo Bào, Pháp Bảo, Linh Đan — đổi ngoại hình ngay lập tức!)
-- **`C`**: Mở bảng **Tu Vi · Độ Kiếp Đột Phá Cảnh Giới & Tiềm Năng**
+## Tính năng chính
+- **Menu Tài Khoản, Đăng Nhập & File Save (`.json`):** Tạo nhiều tài khoản độc lập, đăng nhập mật khẩu hoặc vào nhanh, xuất/nhập file save `.json` để sao lưu hoặc chuyển máy.
+- **3 Thể Hệ Tu Luyện (Model, Chỉ số & Bộ Chiêu Thức Riêng):**
+  - **Tiên Đạo (Thanh Vân Kiếm Tiên)** — *Martial Hero* sprite: nhanh nhẹn, tốc xuất kiếm & hồi Linh Lực cao.
+  - **Ma Đạo (Huyết Sát Ma Tôn)** — *Martial Hero 2 (Kenji)* sprite: công kích, Hội Tâm và hút sinh lực bẩm sinh.
+  - **Yêu Đạo (Hoang Cổ Yêu Hoàng)** — *Fantasy Warrior* sprite: sinh lực & hộ thể vượt trội, chịu đòn cực tốt.
+- **16 Đại Cảnh Giới Tu Luyện:**
+  `Thối Thể Cảnh` → `Luyện Khí Cảnh` → `Trúc Cơ Cảnh` → `Thần Hồn Cảnh` → `Tiên Thiên Cảnh` → `Kim Đan Cảnh` → `Nguyên Anh Cảnh` → `Hóa Thần Cảnh` → `Long Đạo Cảnh` → `Hậu Thổ Cảnh` → `Thương Hải Cảnh` → `Luân Hồi Cảnh` → `Thương Khung Cảnh` → `Thiên Hoàng Cảnh` → `Chân Tiên Cảnh` → `Quy Khư Cảnh (Tiên Đế)`.
+- **Điều khiển 100% bàn phím:** `A/D` chạy · `W`x2 Ngự Kiếm bay · `S` đáp xuống · `Tab` đổi mục tiêu · `1–5` / `J K L U I` chiêu thức (`3/L` gồng KI) · `Q` Linh Đan · `T` Auto-Farm · `E` Cổng/Tiên Các · `B` Cửa Hàng · `C` 16 Cảnh Giới & Tiềm Năng.
 
 ## Chạy ở máy local
 

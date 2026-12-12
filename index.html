@@ -3,21 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ngự Kiếm Tu Tiên 2D — Side-Scrolling RPG</title>
+    <title>Ngự Kiếm Tu Tiên 2D — Tiên · Ma · Yêu</title>
   </head>
   <body>
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Top-left Character HUD with AI Portrait -->
+      <!-- Top-left Character HUD with Live Pixel-Art Sprite Portrait -->
       <div id="hud-top-left" class="panel">
         <div class="char-header">
           <div class="avatar-frame">
-            <img src="/assets/avatar-hero.jpg" alt="Kiếm Tu" class="avatar-img" />
+            <canvas id="hud-avatar-canvas" width="96" height="96"></canvas>
           </div>
           <div class="char-meta">
+            <div class="name-row">
+              <span class="char-name" id="hud-char-name">Vô Danh</span>
+              <span class="path-tag" id="hud-path-tag">Tiên Đạo</span>
+            </div>
             <div class="realm-row">
-              <span class="realm-badge" id="hud-realm">Luyện Khí I</span>
+              <span class="realm-badge" id="hud-realm">Thối Thể</span>
               <span class="stone-pill" title="Linh Thạch">
                 <span class="stone-dot"></span>
                 <span id="hud-stones">0</span>
@@ -49,16 +53,16 @@
             <span class="bar-tag exp">TU VI</span>
             <div class="bar-track small">
               <div class="bar-fill exp" id="bar-tuvi"></div>
-              <span class="bar-text" id="text-tuvi">0 / 180</span>
+              <span class="bar-text" id="text-tuvi">0 / 140</span>
             </div>
           </div>
         </div>
         <div class="mini-stats" id="hud-stats"></div>
       </div>
 
-      <!-- Top-center Boss Bar with AI Boss Portrait -->
+      <!-- Top-center Boss Bar -->
       <div id="boss-hud" class="panel hidden">
-        <img src="/assets/avatar-boss.jpg" alt="Boss" class="boss-avatar" />
+        <div class="boss-emblem">🐉</div>
         <div class="boss-info">
           <div class="boss-header">
             <span id="boss-name">ĐẠI YÊU BOSS</span>
@@ -74,21 +78,24 @@
       <div id="hud-top-right">
         <div class="panel map-bar" id="map-bar"></div>
         <div class="top-actions">
+          <button id="btn-account" class="action-btn" title="Quản lý Tài Khoản & File Save">
+            💾 Tài Khoản
+          </button>
           <button id="btn-auto" class="action-btn" title="Bật/Tắt Tự Động Tu Luyện (T)">
             🤖 Auto <kbd>T</kbd>
           </button>
           <button id="btn-shop" class="action-btn accent" title="Tiên Bảo Các (B)">
             Tiên Các <kbd>B</kbd>
           </button>
-          <button id="btn-stats" class="action-btn" title="Tu Vi & Đột Phá Cảnh Giới (C)">
-            Tu Vi <kbd>C</kbd> <span id="breakthrough-dot" class="badge hidden">⚡</span>
+          <button id="btn-stats" class="action-btn" title="16 Cảnh Giới & Tiềm Năng (C)">
+            Cảnh Giới <kbd>C</kbd> <span id="breakthrough-dot" class="badge hidden">⚡</span>
           </button>
           <button id="btn-mute" class="action-btn icon-only" title="Tắt/Bật âm thanh (M)">🔊</button>
           <button id="btn-help" class="action-btn icon-only" title="Hướng dẫn phím">?</button>
         </div>
       </div>
 
-      <!-- Bottom Keyboard Skill & Elixir Bar (NRO style) -->
+      <!-- Bottom Keyboard Skill & Elixir Bar -->
       <div id="hud-bottom" class="panel">
         <div class="skill-bar" id="skill-bar"></div>
         <div class="potion-divider"></div>
@@ -105,27 +112,40 @@
         </button>
       </div>
 
-      <!-- Keyboard Hint Footer (Bottom-Left) -->
+      <!-- Keyboard Hint Footer -->
       <div id="key-hints" class="panel">
         <span><kbd>A</kbd><kbd>D</kbd> Chạy</span>
         <span><kbd>W</kbd>x2 Ngự Kiếm Bay</span>
         <span><kbd>1</kbd>-<kbd>5</kbd> / <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>U</kbd><kbd>I</kbd> Chiêu thức</span>
-        <span><kbd>E</kbd> Cổng / NPC</span>
+        <span><kbd>E</kbd> Cổng / Tiên Các</span>
       </div>
 
       <!-- Toast Notifications -->
       <div id="toast-container"></div>
 
-      <!-- Tiên Bảo Các (Shop Modal with AI Elder Portrait) -->
+      <!-- Account / Login / Save File & Path Selector Modal -->
+      <div id="modal-account" class="modal-backdrop">
+        <div class="modal-card account-modal">
+          <div class="modal-header">
+            <div>
+              <h2>⛩️ Ngự Kiếm Tu Tiên 2D — Tài Khoản &amp; File Save</h2>
+              <p class="modal-sub">Đăng nhập nhiều tài khoản · Chọn thể hệ Tiên / Ma / Yêu · Xuất &amp; Nhập file save .json</p>
+            </div>
+            <button id="acc-close-btn" class="close-btn hidden">✕</button>
+          </div>
+          <div class="shop-tabs" id="acc-tabs"></div>
+          <div class="acc-body" id="acc-body"></div>
+          <input id="save-file-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Tiên Bảo Các (Shop Modal) -->
       <div id="modal-shop" class="modal-backdrop hidden">
         <div class="modal-card shop-modal">
           <div class="modal-header">
-            <div class="npc-header">
-              <img src="/assets/avatar-npc.jpg" alt="Trưởng Lão" class="npc-avatar" />
-              <div>
-                <h2>🏯 Tiên Bảo Các — Thanh Vân Trưởng Lão</h2>
-                <p class="modal-sub">Thay Phi Kiếm, Đạo Bào &amp; Pháp Bảo sẽ đổi trực tiếp ngoại hình nhân vật!</p>
-              </div>
+            <div>
+              <h2>🏯 Tiên Bảo Các — Thần Binh · Đạo Bào · Pháp Bảo</h2>
+              <p class="modal-sub">Trang bị Pháp Bảo &amp; Thần Binh cao cấp để vượt qua 16 Đại Cảnh Giới</p>
             </div>
             <div class="modal-header-right">
               <div class="stone-pill large">
@@ -146,13 +166,13 @@
         </div>
       </div>
 
-      <!-- Tu Vi & Đột Phá Modal -->
+      <!-- Tu Vi & 16 Cảnh Giới Modal -->
       <div id="modal-stats" class="modal-backdrop hidden">
         <div class="modal-card stats-modal">
           <div class="modal-header">
             <div>
-              <h2>⚡ Tu Vi · Đột Phá Cảnh Giới &amp; Tiềm Năng</h2>
-              <p class="modal-sub">Mỗi đòn đánh yêu thú đều tăng Tu Vi &amp; Tiềm Năng (chuẩn phong cách NRO)</p>
+              <h2>⚡ 16 Cảnh Giới Tu Luyện &amp; Tiềm Năng</h2>
+              <p class="modal-sub">Thối Thể → Luyện Khí → ... → Chân Tiên → Quy Khư Cảnh (Tiên Đế)</p>
             </div>
             <button class="close-btn" data-close="modal-stats">✕</button>
           </div>
@@ -170,16 +190,14 @@
           <div class="help-body">
             <ul>
               <li><strong>Di chuyển:</strong> <code>A / D</code> hoặc <code>← / →</code></li>
-              <li><strong>Nhảy &amp; Ngự Kiếm Phi Hành:</strong> Bấm <code>W</code> (hoặc <code>↑</code> / <code>Space</code>) để nhảy; bấm lần 2 trên không để <strong>đứng trên Phi Kiếm bay tự do</strong>! Bấm <code>S / ↓</code> để đáp xuống.</li>
-              <li><strong>Khóa mục tiêu:</strong> <code>Tab</code> đổi yêu thú đang khóa (nhân vật tự quay mặt &amp; phóng kiếm theo mục tiêu).</li>
-              <li><strong>5 Chiêu thức (dùng số hoặc cụm tay phải đều được):</strong>
-                <br /><code>1 / J</code> Kiếm Khí Trảm · <code>2 / K</code> Vạn Kiếm Quy Tông · <code>3 / L</code> Tụ Linh (Gồng KI) · <code>4 / U</code> Thái Cực Kiếm Trận · <code>5 / I</code> Kiếm Ý Hóa Thần</li>
-              <li><strong>Linh Đan (Đậu Thần):</strong> Phím <code>Q</code> hồi ngay 60% HP &amp; 60% KI.</li>
-              <li><strong>Tự Động Tu Luyện (Auto-Farm):</strong> Phím <code>T</code> bật/tắt tự bay đánh quái, tự gồng KI.</li>
-              <li><strong>Qua bản đồ &amp; NPC:</strong> Đứng cạnh Cổng Truyền Tống hoặc Trưởng Lão bấm <code>E</code> (hoặc chọn nhanh bản đồ ở góc phải trên).</li>
+              <li><strong>Nhảy &amp; Ngự Kiếm Bay:</strong> Bấm <code>W</code> (hoặc <code>↑</code> / <code>Space</code>) để nhảy; bấm lần 2 trên không để <strong>đứng trên Phi Kiếm bay tự do</strong>! Bấm <code>S / ↓</code> đáp xuống.</li>
+              <li><strong>Khóa mục tiêu:</strong> <code>Tab</code> đổi yêu thú đang khóa.</li>
+              <li><strong>5 Chiêu thức (đổi theo hệ Tiên / Ma / Yêu):</strong> <code>1–5</code> hoặc <code>J K L U I</code> (phím <code>3 / L</code> là Gồng KI kiểu NRO!).</li>
+              <li><strong>Linh Đan:</strong> Phím <code>Q</code> hồi ngay 60% HP &amp; KI · <strong>Auto-Farm:</strong> Phím <code>T</code>.</li>
+              <li><strong>Lưu &amp; Đổi Tài Khoản:</strong> Bấm nút <strong>💾 Tài Khoản</strong> góc phải để lưu, xuất/nhập file save <code>.json</code> hoặc tạo nhân vật hệ khác.</li>
             </ul>
             <div class="help-footer">
-              <button id="btn-reset-save" class="danger-btn">Tái Sinh (Xóa Lưu)</button>
+              <span>Sprites nhân vật &amp; Tiên Bảo Các: CC0 hand-drawn pixel art (LuizMelo).</span>
               <button class="action-btn accent" data-close="modal-help">Vào Tu Luyện!</button>
             </div>
           </div>

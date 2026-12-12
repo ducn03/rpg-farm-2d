@@ -1,27 +1,37 @@
 import './style.css';
 import { GameEngine } from './game/engine';
 import { GameRenderer } from './game/renderer';
+import { AccountMenu } from './ui/accountMenu';
 import { GameUI } from './ui/ui';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new GameRenderer(canvas);
 
 let ui: GameUI;
+let accountMenu: AccountMenu;
 
 const engine = new GameEngine({
   onToast: (msg, tone) => ui?.showToast(msg, tone),
   onUiDirty: () => ui?.refreshModals(),
   onToggleShop: () => ui?.toggleModal('shop'),
   onToggleStats: () => ui?.toggleModal('stats'),
+  onAccountLoaded: () => {
+    ui?.buildSkillBar();
+    ui?.refreshModals();
+  },
 });
 
-ui = new GameUI(engine);
+ui = new GameUI(engine, () => accountMenu?.open('saves'));
+accountMenu = new AccountMenu(engine, (msg, tone) => ui.showToast(msg, tone));
 
 renderer.resize();
 window.addEventListener('resize', () => renderer.resize());
 
-// 100% Keyboard-first controls (NRO style!)
+// 100% Keyboard-first gameplay (disabled automatically while typing in account inputs)
 window.addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement | null)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
     e.preventDefault();
   }
@@ -36,9 +46,12 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('blur', () => {
   engine.clearInputs();
+  engine.saveNow();
 });
 
-ui.showToast('Chào mừng đến Ngự Kiếm Tu Tiên 2D! A/D chạy · Wx2 ngự kiếm bay · 1-5 (hoặc J/K/L/U/I) đánh · T bật Auto.', 'info');
+window.addEventListener('beforeunload', () => {
+  engine.saveNow();
+});
 
 let lastTime = performance.now();
 function loop(now: number): void {
@@ -47,7 +60,11 @@ function loop(now: number): void {
 
   engine.update(dt);
   renderer.render(engine);
-  ui.updateHud();
+
+  if (engine.loggedIn) {
+    ui.updateHud();
+  }
+  accountMenu.tickPreviews(engine.time);
 
   requestAnimationFrame(loop);
 }
