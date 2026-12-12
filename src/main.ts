@@ -20,9 +20,9 @@ ui = new GameUI(engine);
 renderer.resize();
 window.addEventListener('resize', () => renderer.resize());
 
-// Input bindings
+// 100% Keyboard-first controls (NRO style!)
 window.addEventListener('keydown', (e) => {
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
     e.preventDefault();
   }
   if (!e.repeat) {
@@ -38,37 +38,14 @@ window.addEventListener('blur', () => {
   engine.clearInputs();
 });
 
-canvas.addEventListener('mousemove', (e) => {
-  engine.setMouseScreen(e.clientX, e.clientY);
-});
+ui.showToast('Chào mừng đến Ngự Kiếm Tu Tiên 2D! A/D chạy · Wx2 ngự kiếm bay · 1-5 (hoặc J/K/L/U/I) đánh · T bật Auto.', 'info');
 
-canvas.addEventListener('mousedown', (e) => {
-  engine.setMouseScreen(e.clientX, e.clientY);
-  if (e.button === 0) {
-    engine.mouseDown = true;
-  } else if (e.button === 2 && !engine.paused) {
-    engine.castSkill('SHIFT');
-  }
-});
-
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) {
-    engine.mouseDown = false;
-  }
-});
-
-// Welcome hint
-ui.showToast('Chào mừng đến RPG Farm 2D! Di chuyển WASD, đánh Chuột trái, bấm B mở Shop.', 'info');
-
-// Main loop
 let lastTime = performance.now();
 function loop(now: number): void {
   const dt = (now - lastTime) / 1000;
   lastTime = now;
 
-  engine.update(dt, window.innerWidth, window.innerHeight);
+  engine.update(dt);
   renderer.render(engine);
   ui.updateHud();
 

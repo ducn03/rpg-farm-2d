@@ -5,7 +5,9 @@ class SoundEngine {
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
@@ -15,12 +17,12 @@ class SoundEngine {
     return this.ctx;
   }
 
-  private beep(
+  private tone(
     freq: number,
     endFreq: number,
     duration: number,
     type: OscillatorType = 'triangle',
-    gainVal = 0.08
+    gainVal = 0.07
   ): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -28,10 +30,9 @@ class SoundEngine {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), now + duration);
 
     gain.gain.setValueAtTime(gainVal, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
@@ -42,68 +43,77 @@ class SoundEngine {
     osc.stop(now + duration);
   }
 
-  slash(): void {
-    this.beep(360, 140, 0.08, 'sawtooth', 0.05);
+  slash(combo = 0): void {
+    this.tone(360 + combo * 90, 140 + combo * 30, 0.08, 'sawtooth', 0.045);
   }
 
   hit(crit = false): void {
     if (crit) {
-      this.beep(620, 220, 0.13, 'square', 0.08);
-      this.beep(980, 440, 0.1, 'triangle', 0.06);
+      this.tone(680, 240, 0.12, 'square', 0.07);
+      this.tone(1020, 480, 0.09, 'triangle', 0.05);
     } else {
-      this.beep(220, 95, 0.07, 'triangle', 0.06);
+      this.tone(240, 95, 0.06, 'triangle', 0.055);
     }
   }
 
-  skill(key: 'Q' | 'SHIFT' | 'E' | 'R'): void {
-    switch (key) {
-      case 'Q':
-        this.beep(480, 180, 0.2, 'sawtooth', 0.08);
-        break;
-      case 'SHIFT':
-        this.beep(280, 740, 0.14, 'sine', 0.07);
-        break;
-      case 'E':
-        this.beep(520, 120, 0.22, 'sawtooth', 0.08);
-        break;
-      case 'R':
-        this.beep(330, 880, 0.3, 'square', 0.08);
-        this.beep(660, 1320, 0.25, 'triangle', 0.06);
-        break;
-    }
+  flyingSwords(): void {
+    [520, 660, 780].forEach((f, idx) => {
+      setTimeout(() => this.tone(f, f * 1.45, 0.11, 'sine', 0.055), idx * 40);
+    });
   }
 
-  explosion(): void {
-    this.beep(160, 42, 0.26, 'sawtooth', 0.09);
+  thunder(): void {
+    this.tone(180, 38, 0.34, 'sawtooth', 0.095);
+    setTimeout(() => this.tone(820, 180, 0.22, 'square', 0.06), 40);
+  }
+
+  ascend(): void {
+    const chord = [330, 440, 554, 659, 880];
+    chord.forEach((f, idx) => {
+      setTimeout(() => this.tone(f, f * 1.05, 0.24, 'triangle', 0.065), idx * 55);
+    });
+  }
+
+  meditate(): void {
+    this.tone(260, 390, 0.22, 'sine', 0.045);
+  }
+
+  jump(fly = false): void {
+    this.tone(fly ? 340 : 220, fly ? 620 : 410, 0.1, 'sine', 0.045);
   }
 
   coin(): void {
-    this.beep(880, 1320, 0.09, 'sine', 0.05);
+    this.tone(920, 1380, 0.08, 'sine', 0.045);
   }
 
-  potion(): void {
-    this.beep(420, 780, 0.16, 'sine', 0.06);
+  elixir(): void {
+    this.tone(420, 880, 0.18, 'sine', 0.06);
   }
 
   buy(): void {
-    this.beep(523, 784, 0.11, 'triangle', 0.07);
-    setTimeout(() => this.beep(784, 1046, 0.13, 'triangle', 0.07), 70);
+    this.tone(523, 784, 0.1, 'triangle', 0.065);
+    setTimeout(() => this.tone(784, 1046, 0.13, 'triangle', 0.065), 75);
   }
 
-  levelUp(): void {
-    const notes = [523, 659, 784, 1046];
+  portal(): void {
+    this.tone(280, 960, 0.28, 'sine', 0.06);
+  }
+
+  breakthrough(): void {
+    this.thunder();
+    const notes = [440, 554, 659, 880, 1108];
     notes.forEach((n, i) => {
-      setTimeout(() => this.beep(n, n * 1.02, 0.16, 'triangle', 0.08), i * 80);
+      setTimeout(() => this.tone(n, n * 1.03, 0.22, 'triangle', 0.075), 160 + i * 85);
     });
   }
 
   hurt(): void {
-    this.beep(150, 70, 0.11, 'sawtooth', 0.07);
+    this.tone(150, 72, 0.1, 'sawtooth', 0.065);
   }
 
   bossSpawn(): void {
-    this.beep(180, 85, 0.4, 'sawtooth', 0.09);
-    setTimeout(() => this.beep(130, 65, 0.45, 'square', 0.08), 180);
+    this.tone(160, 75, 0.42, 'sawtooth', 0.09);
+    setTimeout(() => this.tone(120, 55, 0.45, 'square', 0.075), 180);
   }
 }
 

@@ -1,24 +1,32 @@
 import { ITEM_MAP } from '../data/items';
-import type { EquipmentSlot, PlayerState, PlayerStats } from '../types';
+import { getRealm } from '../data/realms';
+import type { EquipmentSlot, PlayerState, PlayerStats, StatKey } from '../types';
 
-export function expRequiredForLevel(level: number): number {
-  return Math.floor(85 * Math.pow(level, 1.38));
+export function getStatUpgradeCost(stat: StatKey, currentLevel: number): number {
+  const base: Record<StatKey, number> = {
+    hp: 35,
+    mp: 35,
+    atk: 55,
+    def: 45,
+    crit: 90,
+  };
+  return Math.round(base[stat] * Math.pow(1.22, currentLevel));
 }
 
 export function computePlayerStats(player: PlayerState): PlayerStats {
-  const { str, vit, agi, int: intl } = player.allocated;
+  const realm = getRealm(player.realmIndex);
+  const al = player.allocated;
 
-  let maxHp = 115 + (player.level - 1) * 22 + vit * 18;
-  let maxMp = 75 + (player.level - 1) * 10 + intl * 12;
-  let atk = 18 + (player.level - 1) * 4 + str * 4;
-  let def = 3 + Math.floor((player.level - 1) * 1.2) + vit * 2;
-  let critChance = 0.08 + agi * 0.012;
-  let moveSpeed = 210 + agi * 4;
-  let attackSpeed = 1 + agi * 0.025;
+  let maxHp = 140 + realm.bonusHp + al.hp * 26;
+  let maxMp = 90 + realm.bonusMp + al.mp * 16;
+  let atk = 20 + realm.bonusAtk + al.atk * 5;
+  let def = 3 + realm.bonusDef + al.def * 3;
+  let critChance = 0.08 + al.crit * 0.02;
+  let moveSpeed = 245 + player.realmIndex * 10;
+  let attackSpeed = 1 + player.realmIndex * 0.04;
   let lifeSteal = 0;
-  const magicPower = 1 + intl * 0.06;
 
-  const slots: EquipmentSlot[] = ['weapon', 'armor', 'accessory'];
+  const slots: EquipmentSlot[] = ['sword', 'robe', 'relic'];
   for (const slot of slots) {
     const id = player.equipment[slot];
     if (!id) continue;
@@ -35,16 +43,24 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
     if (b.lifeSteal) lifeSteal += b.lifeSteal;
   }
 
+  // Active Skill 5: Kiếm Ý Hóa Thần (Ascension Buff)
+  if (player.ascendTimer > 0) {
+    atk = Math.round(atk * 1.75);
+    attackSpeed += 0.35;
+    critChance += 0.25;
+    lifeSteal += 0.1;
+    moveSpeed += 45;
+  }
+
   return {
     maxHp: Math.round(maxHp),
     maxMp: Math.round(maxMp),
     atk: Math.round(atk),
     def: Math.round(def),
-    critChance: Math.min(0.75, critChance),
-    critMult: 1.75,
-    moveSpeed: Math.min(400, moveSpeed),
-    attackSpeed: Math.min(2.6, attackSpeed),
-    lifeSteal: Math.min(0.35, lifeSteal),
-    magicPower,
+    critChance: Math.min(0.85, critChance),
+    critMult: 1.8,
+    moveSpeed: Math.min(440, moveSpeed),
+    attackSpeed: Math.min(2.8, attackSpeed),
+    lifeSteal: Math.min(0.45, lifeSteal),
   };
 }

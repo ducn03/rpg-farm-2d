@@ -3,118 +3,134 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RPG Farm 2D — Cày Cấp &amp; Săn Boss</title>
+    <title>Ngự Kiếm Tu Tiên 2D — Side-Scrolling RPG</title>
   </head>
   <body>
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Top-left Character HUD -->
+      <!-- Top-left Character HUD with AI Portrait -->
       <div id="hud-top-left" class="panel">
         <div class="char-header">
-          <div class="level-badge" id="hud-level">Lv.1</div>
-          <div class="char-meta">
-            <div class="char-title">Hiệp Sĩ Tập Sự</div>
-            <div class="zone-label" id="hud-zone">Làng An Toàn</div>
+          <div class="avatar-frame">
+            <img src="/assets/avatar-hero.jpg" alt="Kiếm Tu" class="avatar-img" />
           </div>
-          <div class="gold-pill" title="Vàng hiện có">
-            <span class="gold-dot"></span>
-            <span id="hud-gold">0</span>
+          <div class="char-meta">
+            <div class="realm-row">
+              <span class="realm-badge" id="hud-realm">Luyện Khí I</span>
+              <span class="stone-pill" title="Linh Thạch">
+                <span class="stone-dot"></span>
+                <span id="hud-stones">0</span>
+              </span>
+            </div>
+            <div class="zone-label" id="hud-zone">Thanh Vân Sơn</div>
+            <div class="potential-line">
+              Tiềm Năng: <strong id="hud-tiemnang">0</strong>
+            </div>
           </div>
         </div>
+
         <div class="bar-group">
           <div class="bar-row">
             <span class="bar-tag hp">HP</span>
             <div class="bar-track">
               <div class="bar-fill hp" id="bar-hp"></div>
-              <span class="bar-text" id="text-hp">120 / 120</span>
+              <span class="bar-text" id="text-hp">140 / 140</span>
             </div>
           </div>
           <div class="bar-row">
-            <span class="bar-tag mp">MP</span>
+            <span class="bar-tag mp">KI</span>
             <div class="bar-track">
               <div class="bar-fill mp" id="bar-mp"></div>
-              <span class="bar-text" id="text-mp">80 / 80</span>
+              <span class="bar-text" id="text-mp">90 / 90</span>
             </div>
           </div>
           <div class="bar-row">
-            <span class="bar-tag exp">EXP</span>
+            <span class="bar-tag exp">TU VI</span>
             <div class="bar-track small">
-              <div class="bar-fill exp" id="bar-exp"></div>
-              <span class="bar-text" id="text-exp">0 / 100</span>
+              <div class="bar-fill exp" id="bar-tuvi"></div>
+              <span class="bar-text" id="text-tuvi">0 / 180</span>
             </div>
           </div>
         </div>
         <div class="mini-stats" id="hud-stats"></div>
       </div>
 
-      <!-- Top-center Boss Bar (hidden when no boss) -->
+      <!-- Top-center Boss Bar with AI Boss Portrait -->
       <div id="boss-hud" class="panel hidden">
-        <div class="boss-header">
-          <span id="boss-name">BOSS</span>
-          <span id="boss-hp-text">0 / 0</span>
-        </div>
-        <div class="bar-track boss-track">
-          <div class="bar-fill boss" id="bar-boss"></div>
+        <img src="/assets/avatar-boss.jpg" alt="Boss" class="boss-avatar" />
+        <div class="boss-info">
+          <div class="boss-header">
+            <span id="boss-name">ĐẠI YÊU BOSS</span>
+            <span id="boss-hp-text">0 / 0</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div class="bar-fill boss" id="bar-boss"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Top-right Action Buttons & Kill Counter -->
+      <!-- Top-right Map Switcher & Action Buttons -->
       <div id="hud-top-right">
-        <div class="panel kills-pill">
-          <span>Quái đã hạ:</span>
-          <strong id="hud-kills">0</strong>
-          <span class="sep">|</span>
-          <span>Boss:</span>
-          <strong id="hud-boss-kills">0</strong>
-        </div>
+        <div class="panel map-bar" id="map-bar"></div>
         <div class="top-actions">
-          <button id="btn-shop" class="action-btn accent" title="Mở Cửa Hàng (B)">
-            Cửa Hàng <kbd>B</kbd>
+          <button id="btn-auto" class="action-btn" title="Bật/Tắt Tự Động Tu Luyện (T)">
+            🤖 Auto <kbd>T</kbd>
           </button>
-          <button id="btn-stats" class="action-btn" title="Cộng Điểm Tiềm Năng (C)">
-            Chỉ Số <kbd>C</kbd> <span id="stat-points-dot" class="badge hidden">0</span>
+          <button id="btn-shop" class="action-btn accent" title="Tiên Bảo Các (B)">
+            Tiên Các <kbd>B</kbd>
           </button>
-          <button id="btn-mute" class="action-btn icon-only" title="Bật/Tắt Âm Thanh (M)">🔊</button>
-          <button id="btn-help" class="action-btn icon-only" title="Hướng Dẫn">?</button>
+          <button id="btn-stats" class="action-btn" title="Tu Vi & Đột Phá Cảnh Giới (C)">
+            Tu Vi <kbd>C</kbd> <span id="breakthrough-dot" class="badge hidden">⚡</span>
+          </button>
+          <button id="btn-mute" class="action-btn icon-only" title="Tắt/Bật âm thanh (M)">🔊</button>
+          <button id="btn-help" class="action-btn icon-only" title="Hướng dẫn phím">?</button>
         </div>
       </div>
 
-      <!-- Bottom Skill & Potion Bar -->
+      <!-- Bottom Keyboard Skill & Elixir Bar (NRO style) -->
       <div id="hud-bottom" class="panel">
         <div class="skill-bar" id="skill-bar"></div>
         <div class="potion-divider"></div>
-        <div class="potion-bar">
-          <button class="slot potion-slot" id="slot-hp-pot" title="Uống Bình Máu (Phím 1)">
-            <span class="slot-key">1</span>
-            <span class="slot-icon">🧪</span>
-            <span class="slot-label">Máu</span>
-            <span class="slot-count" id="count-hp-pot">2</span>
-          </button>
-          <button class="slot potion-slot" id="slot-mp-pot" title="Uống Bình Mana (Phím 2)">
-            <span class="slot-key">2</span>
-            <span class="slot-icon">💧</span>
-            <span class="slot-label">Mana</span>
-            <span class="slot-count" id="count-mp-pot">2</span>
-          </button>
-        </div>
+        <button class="slot potion-slot" id="slot-elixir" title="Uống Linh Đan (Phím Q) — Hồi 60% HP & KI">
+          <span class="slot-key">Q</span>
+          <span class="slot-icon">💊</span>
+          <span class="slot-label">Linh Đan</span>
+          <span class="slot-count" id="count-elixir">3</span>
+        </button>
+        <button class="slot potion-slot" id="slot-target" title="Đổi mục tiêu yêu thú gần nhất (Phím Tab)">
+          <span class="slot-key">TAB</span>
+          <span class="slot-icon">🎯</span>
+          <span class="slot-label">Đổi Mục Tiêu</span>
+        </button>
       </div>
 
-      <!-- Toast Notification -->
+      <!-- Keyboard Hint Footer (Bottom-Left) -->
+      <div id="key-hints" class="panel">
+        <span><kbd>A</kbd><kbd>D</kbd> Chạy</span>
+        <span><kbd>W</kbd>x2 Ngự Kiếm Bay</span>
+        <span><kbd>1</kbd>-<kbd>5</kbd> / <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>U</kbd><kbd>I</kbd> Chiêu thức</span>
+        <span><kbd>E</kbd> Cổng / NPC</span>
+      </div>
+
+      <!-- Toast Notifications -->
       <div id="toast-container"></div>
 
-      <!-- Shop Modal -->
+      <!-- Tiên Bảo Các (Shop Modal with AI Elder Portrait) -->
       <div id="modal-shop" class="modal-backdrop hidden">
         <div class="modal-card shop-modal">
           <div class="modal-header">
-            <div>
-              <h2>⚔️ Cửa Hàng Làng</h2>
-              <p class="modal-sub">Mua vũ khí, giáp, phụ kiện &amp; vật phẩm tiêu hao</p>
+            <div class="npc-header">
+              <img src="/assets/avatar-npc.jpg" alt="Trưởng Lão" class="npc-avatar" />
+              <div>
+                <h2>🏯 Tiên Bảo Các — Thanh Vân Trưởng Lão</h2>
+                <p class="modal-sub">Thay Phi Kiếm, Đạo Bào &amp; Pháp Bảo sẽ đổi trực tiếp ngoại hình nhân vật!</p>
+              </div>
             </div>
             <div class="modal-header-right">
-              <div class="gold-pill large">
-                <span class="gold-dot"></span>
-                <span id="shop-gold">0</span>
+              <div class="stone-pill large">
+                <span class="stone-dot"></span>
+                <span id="shop-stones">0</span>
               </div>
               <button class="close-btn" data-close="modal-shop">✕</button>
             </div>
@@ -130,13 +146,13 @@
         </div>
       </div>
 
-      <!-- Character Stats Modal -->
+      <!-- Tu Vi & Đột Phá Modal -->
       <div id="modal-stats" class="modal-backdrop hidden">
         <div class="modal-card stats-modal">
           <div class="modal-header">
             <div>
-              <h2>📊 Bảng Chỉ Số &amp; Tiềm Năng</h2>
-              <p class="modal-sub">Mỗi lần lên cấp nhận +3 điểm tiềm năng</p>
+              <h2>⚡ Tu Vi · Đột Phá Cảnh Giới &amp; Tiềm Năng</h2>
+              <p class="modal-sub">Mỗi đòn đánh yêu thú đều tăng Tu Vi &amp; Tiềm Năng (chuẩn phong cách NRO)</p>
             </div>
             <button class="close-btn" data-close="modal-stats">✕</button>
           </div>
@@ -148,22 +164,23 @@
       <div id="modal-help" class="modal-backdrop hidden">
         <div class="modal-card help-modal">
           <div class="modal-header">
-            <h2>🎮 Hướng Dẫn Chơi</h2>
+            <h2>🎮 Hướng Dẫn Điều Khiển (100% Bàn Phím)</h2>
             <button class="close-btn" data-close="modal-help">✕</button>
           </div>
           <div class="help-body">
             <ul>
-              <li><strong>Di chuyển:</strong> <code>W A S D</code> hoặc phím mũi tên</li>
-              <li><strong>Đánh thường:</strong> <code>Chuột trái</code> hoặc <code>Space</code> (giữ chuột để đánh liên tục)</li>
-              <li><strong>Kỹ năng:</strong> <code>Q</code> Xoáy Kiếm · <code>Shift / Chuột phải</code> Lướt Bóng · <code>E</code> Cầu Lửa · <code>R</code> Bão Kiếm (Ultimate)</li>
-              <li><strong>Vật phẩm:</strong> <code>1</code> Bình Máu · <code>2</code> Bình Mana</li>
-              <li><strong>Giao diện:</strong> <code>B</code> Cửa Hàng · <code>C</code> Cộng Chỉ Số · <code>M</code> Tắt/Bật tiếng</li>
-              <li><strong>Khu An Toàn (Làng):</strong> Vòng tròn xanh giữa bản đồ hồi HP/MP siêu nhanh và quái không vào được.</li>
-              <li><strong>Săn Boss:</strong> Mỗi khi hạ đủ 15 quái thường, một <strong>Boss</strong> sẽ xuất hiện rơi nhiều Vàng và EXP!</li>
+              <li><strong>Di chuyển:</strong> <code>A / D</code> hoặc <code>← / →</code></li>
+              <li><strong>Nhảy &amp; Ngự Kiếm Phi Hành:</strong> Bấm <code>W</code> (hoặc <code>↑</code> / <code>Space</code>) để nhảy; bấm lần 2 trên không để <strong>đứng trên Phi Kiếm bay tự do</strong>! Bấm <code>S / ↓</code> để đáp xuống.</li>
+              <li><strong>Khóa mục tiêu:</strong> <code>Tab</code> đổi yêu thú đang khóa (nhân vật tự quay mặt &amp; phóng kiếm theo mục tiêu).</li>
+              <li><strong>5 Chiêu thức (dùng số hoặc cụm tay phải đều được):</strong>
+                <br /><code>1 / J</code> Kiếm Khí Trảm · <code>2 / K</code> Vạn Kiếm Quy Tông · <code>3 / L</code> Tụ Linh (Gồng KI) · <code>4 / U</code> Thái Cực Kiếm Trận · <code>5 / I</code> Kiếm Ý Hóa Thần</li>
+              <li><strong>Linh Đan (Đậu Thần):</strong> Phím <code>Q</code> hồi ngay 60% HP &amp; 60% KI.</li>
+              <li><strong>Tự Động Tu Luyện (Auto-Farm):</strong> Phím <code>T</code> bật/tắt tự bay đánh quái, tự gồng KI.</li>
+              <li><strong>Qua bản đồ &amp; NPC:</strong> Đứng cạnh Cổng Truyền Tống hoặc Trưởng Lão bấm <code>E</code> (hoặc chọn nhanh bản đồ ở góc phải trên).</li>
             </ul>
             <div class="help-footer">
-              <button id="btn-reset-save" class="danger-btn">Xóa Lưu &amp; Chơi Lại</button>
-              <button class="action-btn accent" data-close="modal-help">Vào Chiến!</button>
+              <button id="btn-reset-save" class="danger-btn">Tái Sinh (Xóa Lưu)</button>
+              <button class="action-btn accent" data-close="modal-help">Vào Tu Luyện!</button>
             </div>
           </div>
         </div>

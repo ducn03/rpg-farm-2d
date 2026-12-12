@@ -1,11 +1,21 @@
-export type EquipmentSlot = 'weapon' | 'armor' | 'accessory';
+export type EquipmentSlot = 'sword' | 'robe' | 'relic';
 export type ItemCategory = EquipmentSlot | 'consumable';
-export type StatKey = 'str' | 'vit' | 'agi' | 'int';
-export type SkillKey = 'Q' | 'SHIFT' | 'E' | 'R';
+export type StatKey = 'hp' | 'mp' | 'atk' | 'def' | 'crit';
+export type SkillSlotIndex = 1 | 2 | 3 | 4 | 5;
+export type MapId = 'qingyun' | 'youming' | 'tianjie';
 
-export interface Vec2 {
-  x: number;
-  y: number;
+export interface RealmDefinition {
+  index: number;
+  name: string;
+  shortName: string;
+  tuViRequired: number; // Cultivation XP required to attempt breakthrough
+  color: string;
+  auraColor: string;
+  bonusHp: number;
+  bonusMp: number;
+  bonusAtk: number;
+  bonusDef: number;
+  orbitSwords: number; // Cosmetic + passive spirit swords hovering behind hero
 }
 
 export interface ItemBonus {
@@ -13,10 +23,19 @@ export interface ItemBonus {
   def?: number;
   maxHp?: number;
   maxMp?: number;
-  critChance?: number; // 0..1
+  critChance?: number;
   moveSpeed?: number;
-  attackSpeed?: number; // multiplier bonus, e.g. 0.15 = +15%
-  lifeSteal?: number; // 0..1
+  attackSpeed?: number;
+  lifeSteal?: number;
+}
+
+export interface ItemVisual {
+  swordBlade?: string;
+  swordGlow?: string;
+  robePrimary?: string;
+  robeTrim?: string;
+  relicColor?: string;
+  relicShape?: 'orb' | 'gourd' | 'bagua' | 'lotus';
 }
 
 export interface ShopItem {
@@ -27,43 +46,104 @@ export interface ShopItem {
   price: number;
   icon: string;
   description: string;
-  minLevel?: number;
+  minRealm?: number;
   bonus?: ItemBonus;
+  visual?: ItemVisual;
   consumableEffect?: {
-    type: 'hp_potion' | 'mp_potion';
+    type: 'elixir';
     amount: number;
   };
 }
 
 export interface SkillDefinition {
-  key: SkillKey;
+  slot: SkillSlotIndex;
+  altKey: string;
   id: string;
   name: string;
   icon: string;
   description: string;
   mpCost: number;
-  cooldown: number; // seconds
-  unlockLevel: number;
+  cooldown: number;
+  unlockRealm: number;
   color: string;
 }
+
+export interface Platform {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  oneWay?: boolean;
+  style?: 'grass' | 'stone' | 'jade' | 'cloud';
+}
+
+export interface Portal {
+  x: number;
+  y: number;
+  targetMap: MapId;
+  targetX: number;
+  targetY: number;
+  label: string;
+  minRealm?: number;
+}
+
+export interface MapNpc {
+  id: 'elder';
+  name: string;
+  title: string;
+  x: number;
+  y: number;
+}
+
+export interface MapDefinition {
+  id: MapId;
+  name: string;
+  subtitle: string;
+  width: number;
+  height: number;
+  groundY: number;
+  safeZoneMaxX?: number; // Left side safe village sanctuary
+  bgImage: string;
+  skyTop: string;
+  skyBottom: string;
+  ambientColor: string;
+  platforms: Platform[];
+  portals: Portal[];
+  npc?: MapNpc;
+  enemyPool: string[];
+  bossId: string;
+  recommendedRealm: string;
+}
+
+export type EnemyVisualKind =
+  | 'fox'
+  | 'bandit'
+  | 'wolf'
+  | 'bat'
+  | 'skeleton'
+  | 'dragon_guard'
+  | 'demon_general'
+  | 'boss_fox'
+  | 'boss_dragon';
 
 export interface EnemyTemplate {
   id: string;
   name: string;
-  zone: 1 | 2 | 3;
+  visual: EnemyVisualKind;
   isBoss?: boolean;
-  minDist: number;
-  maxDist: number;
-  radius: number;
+  flying?: boolean;
+  width: number;
+  height: number;
   color: string;
   accentColor: string;
   hp: number;
   atk: number;
   def: number;
   speed: number;
-  exp: number;
-  goldMin: number;
-  goldMax: number;
+  tuVi: number; // Cultivation power gained on kill
+  tiemNang: number; // Potential points gained on kill
+  spiritStonesMin: number;
+  spiritStonesMax: number;
   ranged?: boolean;
   attackRange: number;
   attackCooldown: number;
@@ -79,7 +159,6 @@ export interface PlayerStats {
   moveSpeed: number;
   attackSpeed: number;
   lifeSteal: number;
-  magicPower: number;
 }
 
 export interface PlayerState {
@@ -87,46 +166,57 @@ export interface PlayerState {
   y: number;
   vx: number;
   vy: number;
-  radius: number;
-  facingAngle: number;
-  level: number;
-  exp: number;
-  expToNext: number;
-  gold: number;
+  facing: 1 | -1;
+  onGround: boolean;
+  flying: boolean;
+  meditating: boolean;
+  autoFarm: boolean;
+  mapId: MapId;
+
+  realmIndex: number;
+  tuVi: number;
+  tiemNang: number; // Spendable potential points (NRO style!)
+  spiritStones: number; // Linh Thạch (currency)
   hp: number;
   mp: number;
-  statPoints: number;
+  elixirs: number; // Linh Đan (NRO Đậu Thần!)
+
   allocated: Record<StatKey, number>;
   equipment: Record<EquipmentSlot, string | null>;
   ownedItems: string[];
-  hpPotions: number;
-  mpPotions: number;
+
   kills: number;
   bossKills: number;
   killsSinceBoss: number;
-  // Runtime timers
+
+  // Combat & Animation timers
+  targetEnemyUid: number | null;
+  comboStep: 0 | 1 | 2;
+  comboResetTimer: number;
   attackTimer: number;
-  attackSwingTimer: number;
-  attackSwingAngle: number;
+  attackAnimTimer: number;
   invulnTimer: number;
-  dashTimer: number;
-  dashVx: number;
-  dashVy: number;
-  bladeStormTimer: number;
-  bladeStormTick: number;
-  skillCooldowns: Record<SkillKey, number>;
+  ascendTimer: number; // Skill 5: Kiếm Ý Hóa Thần buff duration
+  ascendTick: number;
+  tribulationTimer: number; // Visual lightning effect on breakthrough
+  walkCycle: number;
+  skillCooldowns: Record<SkillSlotIndex, number>;
 }
 
 export interface EnemyEntity {
   uid: number;
   templateId: string;
   name: string;
+  visual: EnemyVisualKind;
   isBoss: boolean;
+  flying: boolean;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  facing: 1 | -1;
+  width: number;
+  height: number;
   color: string;
   accentColor: string;
   hp: number;
@@ -134,33 +224,47 @@ export interface EnemyEntity {
   atk: number;
   def: number;
   speed: number;
-  exp: number;
-  gold: number;
+  tuVi: number;
+  tiemNang: number;
+  spiritStones: number;
   ranged: boolean;
   attackRange: number;
   attackCooldown: number;
   attackTimer: number;
   hitFlash: number;
   knockVx: number;
-  knockVy: number;
-  wanderAngle: number;
-  wanderTimer: number;
+  patrolDir: 1 | -1;
+  patrolTimer: number;
+  animTime: number;
 }
 
 export interface Projectile {
   uid: number;
   fromPlayer: boolean;
+  kind: 'sword_qi' | 'flying_sword' | 'enemy_orb' | 'boss_flame';
   x: number;
   y: number;
   vx: number;
   vy: number;
+  angle: number;
   radius: number;
   damage: number;
   color: string;
   life: number;
   maxLife: number;
-  aoeRadius?: number;
+  pierce?: number;
+  hitUids?: Set<number>;
   isCrit?: boolean;
+}
+
+export interface SkyStrike {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  isLightning?: boolean;
 }
 
 export interface LootDrop {
@@ -169,7 +273,7 @@ export interface LootDrop {
   y: number;
   vx: number;
   vy: number;
-  kind: 'gold' | 'hp_orb' | 'mp_orb';
+  kind: 'stone' | 'elixir' | 'qi_orb';
   value: number;
   life: number;
 }
@@ -194,37 +298,31 @@ export interface Particle {
   color: string;
   life: number;
   maxLife: number;
+  gravity?: number;
 }
 
 export interface SlashEffect {
   x: number;
   y: number;
-  angle: number;
-  arc: number;
+  facing: 1 | -1;
   radius: number;
   color: string;
+  style: 'slash' | 'thrust' | 'spin';
   life: number;
   maxLife: number;
 }
 
-export interface WorldProp {
-  x: number;
-  y: number;
-  radius: number;
-  kind: 'tree' | 'rock' | 'pillar' | 'lamp';
-}
-
 export interface SaveData {
   version: number;
-  level: number;
-  exp: number;
-  gold: number;
-  statPoints: number;
+  mapId: MapId;
+  realmIndex: number;
+  tuVi: number;
+  tiemNang: number;
+  spiritStones: number;
+  elixirs: number;
   allocated: Record<StatKey, number>;
   equipment: Record<EquipmentSlot, string | null>;
   ownedItems: string[];
-  hpPotions: number;
-  mpPotions: number;
   kills: number;
   bossKills: number;
   killsSinceBoss: number;
