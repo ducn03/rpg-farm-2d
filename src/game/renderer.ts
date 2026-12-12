@@ -1,26 +1,35 @@
-import { MAP_LIST } from '../data/maps';
-import type { MapId } from '../types';
+import { ITEM_MAP } from '../data/items';
+import { CULTIVATION_PATHS } from '../data/paths';
+import { getRealm } from '../data/realms';
 import type { GameEngine } from './engine';
+import { drawPixelChibiHero, drawPixelMonster } from './pixelArt';
+import {
+  drawPixelAscendAura,
+  drawPixelBaguaUnderFeet,
+  drawPixelOrbitSwords,
+  drawPixelParticles,
+  drawPixelProjectiles,
+  drawPixelVfxList,
+} from './pixelVfx';
+import {
+  drawPixelGroundAndPlatforms,
+  drawPixelParallaxWorld,
+  drawPixelPavilion,
+  drawPixelPortal,
+  drawPixelTitleBackdrop,
+} from './pixelWorld';
 import { preloadAllSprites } from './spriteLoader';
-import { drawCultivatorHero, drawEnemyModel, drawShopPavilion } from './sprites';
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement;
-  private bgImages = new Map<MapId, HTMLImageElement>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     this.ctx = ctx;
-
     preloadAllSprites();
-    for (const map of MAP_LIST) {
-      const img = new Image();
-      img.src = map.bgImage;
-      this.bgImages.set(map.id, img);
-    }
   }
 
   public resize(): void {
@@ -38,359 +47,173 @@ export class GameRenderer {
     const ctx = this.ctx;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const map = engine.getMap();
+    ctx.imageSmoothingEnabled = false;
 
+    // On Title Screen (logged out), draw crisp Pixel-Art Meadow Title Backdrop (Image 3 style!)
+    if (!engine.loggedIn) {
+      drawPixelTitleBackdrop(ctx, w, h, engine.time);
+      return;
+    }
+
+    const map = engine.getMap();
     const camX = Math.max(w / 2, Math.min(map.width - w / 2, engine.camera.x));
     const camY = Math.min(map.groundY + 115 - h / 2, Math.max(h / 2 - 40, engine.camera.y));
 
-    const shakeX = engine.camera.shake > 0 ? (Math.random() - 0.5) * engine.camera.shake * 2 : 0;
-    const shakeY = engine.camera.shake > 0 ? (Math.random() - 0.5) * engine.camera.shake * 2 : 0;
+    const shakeX = engine.camera.shake > 0 ? Math.round((Math.random() - 0.5) * engine.camera.shake * 2) : 0;
+    const shakeY = engine.camera.shake > 0 ? Math.round((Math.random() - 0.5) * engine.camera.shake * 2) : 0;
 
-    this.drawParallaxBackdrop(ctx, map.id, map.skyTop, map.skyBottom, map.ambientColor, camX, map.width, w, h);
+    // 1. 100% Pure Pixel-Art Parallax Sky, Clouds, Mountains, Bamboo/Pines
+    drawPixelParallaxWorld(ctx, map, camX, w, h, engine.time);
 
+    // 2. World Space
     ctx.save();
-    ctx.translate(w / 2 - camX + shakeX, h / 2 - camY + shakeY);
+    ctx.translate(Math.round(w / 2 - camX + shakeX), Math.round(h / 2 - camY + shakeY));
 
-    this.drawSafeZoneBanner(ctx, engine);
-    this.drawGroundAndPlatforms(ctx, engine);
-    this.drawPortals(ctx, engine);
+    drawPixelGroundAndPlatforms(ctx, map);
 
-    if (map.npc) {
-      const near = Math.hypot(engine.player.x - map.npc.x, engine.player.y - map.npc.y) < 135;
-      drawShopPavilion(ctx, map.npc, engine.time, near);
+    // Safe Zone Stone Boundary Lantern
+    if (map.safeZoneMaxX) {
+      const bx = map.safeZoneMaxX;
+      ctx.fillStyle = '#140d0a';
+      ctx.fillRect(bx - 4, map.groundY - 76, 8, 76);
+      ctx.fillStyle = '#c8a15a';
+      ctx.fillRect(bx - 2, map.groundY - 72, 4, 72);
+      ctx.fillStyle = '#56d6b0';
+      ctx.fillRect(bx - 8, map.groundY - 84, 16, 12);
     }
 
-    this.drawLoot(ctx, engine);
-    this.drawSkyStrikes(ctx, engine);
+    // Portals
+    for (const portal of map.portals) {
+      const near = Math.hypot(engine.player.x - portal.x, engine.player.y - portal.y) < 100;
+      drawPixelPortal(ctx, portal.x, portal.y, portal.label, engine.time, near);
+    }
 
+    // Tiên Bảo Các Pavilion
+    if (map.npc) {
+      const near = Math.hypot(engine.player.x - map.npc.x, engine.player.y - map.npc.y) < 140;
+      drawPixelPavilion(ctx, map.npc.x, map.npc.y, engine.time, near);
+    }
+
+    // Loot Drops (pixel crystals & elixirs)
+    this.drawLoot(ctx, engine);
+
+    // Enemies
     const targetUid = engine.player.targetEnemyUid;
     for (const enemy of engine.enemies) {
-      drawEnemyModel(ctx, enemy, engine.time, map.groundY, enemy.uid === targetUid);
+      drawPixelMonster(ctx, enemy, engine.time, map.groundY, enemy.uid === targetUid);
     }
 
-    if (engine.loggedIn) {
-      drawCultivatorHero(ctx, engine.player, engine.time, map.groundY);
-    }
+    // Hero + Pixel Auras
+    this.drawHero(ctx, engine);
 
-    this.drawSlashes(ctx, engine);
-    this.drawProjectiles(ctx, engine);
-    this.drawParticles(ctx, engine);
+    // 100% Crisp Pixel VFX
+    drawPixelVfxList(ctx, engine.vfx);
+    drawPixelProjectiles(ctx, engine.projectiles);
+    drawPixelParticles(ctx, engine.particles);
     this.drawFloatingTexts(ctx, engine);
 
     ctx.restore();
-
-    if (engine.loggedIn) {
-      this.drawMapStrip(ctx, engine, w, h);
-    }
   }
 
-  private drawParallaxBackdrop(
-    ctx: CanvasRenderingContext2D,
-    mapId: MapId,
-    skyTop: string,
-    skyBottom: string,
-    ambientColor: string,
-    camX: number,
-    mapWidth: number,
-    w: number,
-    h: number
-  ): void {
-    const img = this.bgImages.get(mapId);
-    if (img && img.complete && img.naturalWidth > 0) {
-      const scale = Math.max((w * 1.28) / img.naturalWidth, h / img.naturalHeight);
-      const drawW = img.naturalWidth * scale;
-      const drawH = img.naturalHeight * scale;
-      const progress = Math.max(0, Math.min(1, camX / Math.max(1, mapWidth)));
-      const offsetX = -(drawW - w) * progress;
-      const offsetY = (h - drawH) * 0.5;
-      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-
-      const overlay = ctx.createLinearGradient(0, 0, 0, h);
-      overlay.addColorStop(0, 'rgba(6, 12, 22, 0.28)');
-      overlay.addColorStop(0.65, ambientColor);
-      overlay.addColorStop(1, 'rgba(6, 12, 22, 0.58)');
-      ctx.fillStyle = overlay;
-      ctx.fillRect(0, 0, w, h);
-    } else {
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, skyTop);
-      grad.addColorStop(1, skyBottom);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-    }
-  }
-
-  private drawSafeZoneBanner(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+  private drawHero(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const p = engine.player;
     const map = engine.getMap();
-    if (!map.safeZoneMaxX) return;
+    const realm = getRealm(p.realmIndex);
+    const pathDef = CULTIVATION_PATHS[p.path];
+    const wpn = p.equipment.weapon ? ITEM_MAP.get(p.equipment.weapon) : null;
+    const bladeCol = wpn?.visual.primary ?? pathDef.primaryColor;
+
+    // Ground pixel shadow
+    const distG = Math.max(0, map.groundY - p.y);
+    const shW = Math.max(14, Math.round(36 * Math.max(0.3, 1 - distG / 420)));
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(Math.round(p.x - shW / 2), Math.round(map.groundY - 2), shW, 6);
+
+    if (p.meditating) {
+      drawPixelBaguaUnderFeet(ctx, p.x, p.y, pathDef.skills[2].color, engine.time);
+    }
+
+    if (p.ascendTimer > 0) {
+      drawPixelAscendAura(ctx, p.x, p.y, pathDef.primaryColor, pathDef.accentColor, engine.time, realm.orbitSwords + 3);
+    } else if (realm.orbitSwords > 0) {
+      drawPixelOrbitSwords(ctx, p.x, p.y, realm.orbitSwords, bladeCol, engine.time);
+    }
+
+    // Shield pixel outline when Yêu Đạo shield is active
+    if (p.shieldTimer > 0) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(p.x - 28), Math.round(p.y - 88), 56, 88);
+    }
+
+    const pose =
+      p.attackAnimTimer > 0
+        ? 'attack'
+        : p.meditating
+          ? 'meditate'
+          : p.flying
+            ? 'fly'
+            : !p.onGround
+              ? 'jump'
+              : Math.abs(p.vx) > 20
+                ? 'walk'
+                : 'idle';
 
     ctx.save();
-    const grad = ctx.createLinearGradient(0, map.groundY - 220, 0, map.groundY);
-    grad.addColorStop(0, 'rgba(74, 222, 128, 0)');
-    grad.addColorStop(1, 'rgba(74, 222, 128, 0.14)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, map.groundY - 220, map.safeZoneMaxX, 220);
+    ctx.translate(Math.round(p.x), Math.round(p.y));
+    if (p.invulnTimer > 0 && Math.floor(engine.time * 22) % 2 === 0) {
+      ctx.globalAlpha = 0.6;
+    }
 
-    ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 8]);
-    ctx.beginPath();
-    ctx.moveTo(map.safeZoneMaxX, map.groundY - 260);
-    ctx.lineTo(map.safeZoneMaxX, map.groundY);
-    ctx.stroke();
+    drawPixelChibiHero(ctx, {
+      path: p.path,
+      equipment: p.equipment,
+      pose,
+      time: engine.time,
+      facing: p.facing,
+      ascended: p.ascendTimer > 0,
+      scale: 3,
+    });
 
-    ctx.setLineDash([]);
-    ctx.font = '700 11px system-ui, sans-serif';
-    ctx.fillStyle = '#86efac';
+    // Clean nameplate above hero
+    ctx.globalAlpha = 1;
+    ctx.font = '700 11.5px "Georgia", serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⛩️ KHU VỰC TÔNG MÔN AN TOÀN', map.safeZoneMaxX / 2, map.groundY - 268);
+    ctx.strokeStyle = '#140d0a';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(p.characterName, 0, -92);
+    ctx.fillStyle = '#f8f0dc';
+    ctx.fillText(p.characterName, 0, -92);
+
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.strokeText(`[${realm.shortName}]`, 0, -106);
+    ctx.fillStyle = realm.color;
+    ctx.fillText(`[${realm.shortName}]`, 0, -106);
+
     ctx.restore();
   }
 
-  private drawGroundAndPlatforms(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const map = engine.getMap();
-
-    const gGrad = ctx.createLinearGradient(0, map.groundY, 0, map.groundY + 260);
-    if (map.id === 'qingyun') {
-      gGrad.addColorStop(0, '#14532d');
-      gGrad.addColorStop(0.14, '#1e293b');
-      gGrad.addColorStop(1, '#090f17');
-    } else if (map.id === 'youming') {
-      gGrad.addColorStop(0, '#4c1d95');
-      gGrad.addColorStop(0.14, '#1e1b2e');
-      gGrad.addColorStop(1, '#090710');
-    } else {
-      gGrad.addColorStop(0, '#b45309');
-      gGrad.addColorStop(0.14, '#292524');
-      gGrad.addColorStop(1, '#0c0a09');
-    }
-
-    ctx.fillStyle = gGrad;
-    ctx.fillRect(0, map.groundY, map.width, 320);
-
-    ctx.fillStyle =
-      map.id === 'qingyun' ? '#4ade80' : map.id === 'youming' ? '#a855f7' : '#facc15';
-    ctx.fillRect(0, map.groundY, map.width, 4);
-
-    for (const plat of map.platforms) {
-      ctx.save();
-      const topColor =
-        plat.style === 'jade'
-          ? '#22d3ee'
-          : plat.style === 'cloud'
-            ? '#fde68a'
-            : plat.style === 'stone'
-              ? '#c084fc'
-              : '#4ade80';
-      const bodyColor =
-        plat.style === 'cloud' ? 'rgba(254, 243, 199, 0.28)' : 'rgba(15, 23, 42, 0.85)';
-
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 8);
-      ctx.fill();
-
-      ctx.fillStyle = topColor;
-      ctx.beginPath();
-      ctx.roundRect(plat.x, plat.y, plat.w, 5, [8, 8, 0, 0]);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(plat.x + 0.5, plat.y + 0.5, plat.w - 1, plat.h - 1);
-      ctx.restore();
-    }
-  }
-
-  private drawPortals(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const map = engine.getMap();
-    for (const portal of map.portals) {
-      const near = Math.hypot(engine.player.x - portal.x, engine.player.y - portal.y) < 100;
-      ctx.save();
-      ctx.translate(portal.x, portal.y - 48);
-
-      const pulse = 1 + Math.sin(engine.time * 4) * 0.08;
-      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 44 * pulse);
-      grad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
-      grad.addColorStop(0.55, 'rgba(168, 85, 247, 0.45)');
-      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 32 * pulse, 48 * pulse, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 24, 42, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.font = '700 12px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.lineWidth = 3;
-      ctx.strokeText(portal.label, 0, -56);
-      ctx.fillStyle = near ? '#fde047' : '#7dd3fc';
-      ctx.fillText(portal.label, 0, -56);
-
-      if (near) {
-        ctx.fillStyle = '#4ade80';
-        ctx.font = '700 11px system-ui, sans-serif';
-        ctx.fillText('Bấm [E] để Truyền Tống', 0, -72);
-      }
-      ctx.restore();
-    }
-  }
-
   private drawLoot(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const bob = Math.sin(engine.time * 6) * 2.5;
+    const bob = Math.round(Math.sin(engine.time * 6) * 2);
     for (const drop of engine.loot) {
-      ctx.save();
-      ctx.translate(drop.x, drop.y + bob);
+      const dx = Math.round(drop.x);
+      const dy = Math.round(drop.y + bob);
+      ctx.fillStyle = '#140d0a';
+      ctx.fillRect(dx - 6, dy - 6, 12, 12);
       if (drop.kind === 'stone') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.moveTo(0, -8);
-        ctx.lineTo(6, 0);
-        ctx.lineTo(0, 8);
-        ctx.lineTo(-6, 0);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillStyle = '#56d6b0';
+        ctx.fillRect(dx - 4, dy - 4, 8, 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(dx - 2, dy - 4, 3, 3);
       } else if (drop.kind === 'elixir') {
         ctx.fillStyle = '#4ade80';
-        ctx.shadowColor = '#4ade80';
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(0, 0, 8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(dx - 4, dy - 4, 8, 8);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(dx - 2, dy - 6, 4, 3);
       } else {
         ctx.fillStyle = '#c084fc';
-        ctx.beginPath();
-        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(dx - 4, dy - 4, 8, 8);
       }
-      ctx.restore();
-    }
-  }
-
-  private drawSkyStrikes(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const s of engine.skyStrikes) {
-      const alpha = Math.max(0, s.life / s.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-
-      const grad = ctx.createLinearGradient(s.x - 45, 0, s.x + 45, 0);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.5, s.color);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(s.x - 50 * alpha, s.y - 680, 100 * alpha, 680);
-
-      if (s.isLightning) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y - 640);
-        for (let seg = 1; seg <= 8; seg++) {
-          const ly = s.y - 640 + seg * 80;
-          const lx = s.x + (seg === 8 ? 0 : (Math.random() - 0.5) * 44);
-          ctx.lineTo(lx, ly);
-        }
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, s.radius * (1.15 - alpha * 0.35), 26, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  private drawSlashes(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const s of engine.slashes) {
-      const alpha = Math.max(0, s.life / s.maxLife);
-      ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.scale(s.facing, 1);
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.strokeStyle = s.color;
-      ctx.shadowColor = s.color;
-      ctx.shadowBlur = 14;
-      ctx.lineCap = 'round';
-
-      if (s.style === 'spin') {
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, s.radius * 0.85, 38, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (s.style === 'thrust') {
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(-10, 0);
-        ctx.lineTo(s.radius * 0.9, 0);
-        ctx.stroke();
-      } else {
-        ctx.lineWidth = 11;
-        ctx.beginPath();
-        ctx.arc(-10, 0, s.radius * 0.72, -1.1, 1.1);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
-
-  private drawProjectiles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const proj of engine.projectiles) {
-      ctx.save();
-      ctx.translate(proj.x, proj.y);
-      ctx.rotate(proj.angle);
-      ctx.shadowColor = proj.color;
-      ctx.shadowBlur = 14;
-
-      if (proj.kind === 'flying_sword') {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(22, 0);
-        ctx.lineTo(6, -5);
-        ctx.lineTo(-18, -3);
-        ctx.lineTo(-22, 0);
-        ctx.lineTo(-18, 3);
-        ctx.lineTo(6, 5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = proj.color;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      } else if (proj.kind === 'sword_qi') {
-        ctx.strokeStyle = proj.color;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(-6, 0, 18, -0.95, 0.95);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = proj.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, proj.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
-
-  private drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const pt of engine.particles) {
-      const alpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.radius * alpha, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
   }
 
@@ -401,60 +224,12 @@ export class GameRenderer {
       ctx.globalAlpha = alpha;
       ctx.font = `800 ${t.size}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeStyle = '#140d0a';
       ctx.lineWidth = 3;
-      ctx.strokeText(t.text, t.x, t.y);
+      ctx.strokeText(t.text, Math.round(t.x), Math.round(t.y));
       ctx.fillStyle = t.color;
-      ctx.fillText(t.text, t.x, t.y);
+      ctx.fillText(t.text, Math.round(t.x), Math.round(t.y));
       ctx.restore();
     }
-  }
-
-  private drawMapStrip(
-    ctx: CanvasRenderingContext2D,
-    engine: GameEngine,
-    w: number,
-    h: number
-  ): void {
-    const map = engine.getMap();
-    const stripW = 210;
-    const stripH = 26;
-    const x = w - stripW - 16;
-    const y = h - stripH - 16;
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(11, 18, 28, 0.82)';
-    ctx.beginPath();
-    ctx.roundRect(x, y, stripW, stripH, 8);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    if (map.safeZoneMaxX) {
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.25)';
-      ctx.fillRect(x + 2, y + 2, (map.safeZoneMaxX / map.width) * (stripW - 4), stripH - 4);
-    }
-
-    for (const portal of map.portals) {
-      const px = x + (portal.x / map.width) * stripW;
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(px - 2, y + 4, 4, stripH - 8);
-    }
-
-    for (const e of engine.enemies) {
-      const ex = x + (e.x / map.width) * stripW;
-      ctx.fillStyle = e.isBoss ? '#facc15' : '#f43f5e';
-      ctx.beginPath();
-      ctx.arc(ex, y + stripH / 2, e.isBoss ? 5 : 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const heroX = x + (engine.player.x / map.width) * stripW;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(heroX, y + stripH / 2, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 }

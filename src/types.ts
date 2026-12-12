@@ -1,9 +1,37 @@
 export type CultivationPath = 'tien' | 'ma' | 'yeu';
-export type EquipmentSlot = 'sword' | 'robe' | 'relic';
+export type EquipmentSlot = 'weapon' | 'armor' | 'pendant' | 'relic' | 'mount' | 'boots';
 export type ItemCategory = EquipmentSlot | 'consumable';
 export type StatKey = 'hp' | 'mp' | 'atk' | 'def' | 'crit';
-export type SkillSlotIndex = 1 | 2 | 3 | 4 | 5;
-export type MapId = 'qingyun' | 'youming' | 'tianjie';
+export type SkillSlotIndex = 1 | 2 | 3 | 4 | 5 | 6;
+export type MapId = 'thanhvan' | 'lacnguyen' | 'utrach' | 'xichmach' | 'hanphach';
+
+export type SkillBehavior =
+  | 'combo'
+  | 'fan_swords'
+  | 'demon_claw'
+  | 'fire_barrage'
+  | 'meditate'
+  | 'sword_rain'
+  | 'blood_thunder'
+  | 'lava_spikes'
+  | 'ice_nova'
+  | 'shadow_blink'
+  | 'fox_tornado'
+  | 'ascend';
+
+export interface PathSkillSpec {
+  slot: SkillSlotIndex;
+  altKey: string;
+  id: string;
+  behavior: SkillBehavior;
+  name: string;
+  description: string;
+  mpCost: number;
+  cooldown: number;
+  unlockRealm: number;
+  color: string;
+  pixelIcon: string;
+}
 
 export interface PathDefinition {
   id: CultivationPath;
@@ -13,7 +41,11 @@ export interface PathDefinition {
   description: string;
   primaryColor: string;
   accentColor: string;
-  auraColor: string;
+  hairColor: string;
+  hairHighlight: string;
+  eyeColor: string;
+  robeBase: string;
+  robeTrim: string;
   perks: string[];
   bonuses: {
     hpMult: number;
@@ -26,15 +58,7 @@ export interface PathDefinition {
     lifeStealBonus: number;
     mpRegenMult: number;
   };
-  skillOverrides: Record<
-    SkillSlotIndex,
-    {
-      name: string;
-      icon: string;
-      description: string;
-      color: string;
-    }
-  >;
+  skills: PathSkillSpec[];
 }
 
 export interface RealmDefinition {
@@ -63,12 +87,10 @@ export interface ItemBonus {
 }
 
 export interface ItemVisual {
-  swordBlade?: string;
-  swordGlow?: string;
-  robePrimary?: string;
-  robeTrim?: string;
-  relicColor?: string;
-  relicShape?: 'orb' | 'gourd' | 'bagua' | 'lotus';
+  primary: string;
+  secondary: string;
+  glow?: string;
+  shape?: 'sword' | 'blade' | 'robe' | 'pendant' | 'gourd' | 'bagua' | 'lotus' | 'orb' | 'mount_sword' | 'mount_cloud' | 'mount_lotus' | 'boots' | 'elixir';
 }
 
 export interface ShopItem {
@@ -77,28 +99,14 @@ export interface ShopItem {
   category: ItemCategory;
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
   price: number;
-  icon: string;
   description: string;
   minRealm?: number;
   bonus?: ItemBonus;
-  visual?: ItemVisual;
+  visual: ItemVisual;
   consumableEffect?: {
     type: 'elixir';
     amount: number;
   };
-}
-
-export interface SkillDefinition {
-  slot: SkillSlotIndex;
-  altKey: string;
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  mpCost: number;
-  cooldown: number;
-  unlockRealm: number;
-  color: string;
 }
 
 export interface Platform {
@@ -106,8 +114,7 @@ export interface Platform {
   y: number;
   w: number;
   h: number;
-  oneWay?: boolean;
-  style?: 'grass' | 'stone' | 'jade' | 'cloud';
+  style: 'grass' | 'stone' | 'jade' | 'lava' | 'ice';
 }
 
 export interface Portal {
@@ -130,21 +137,22 @@ export interface MapNpc {
 export interface MapDefinition {
   id: MapId;
   name: string;
+  regionTitle: string;
   subtitle: string;
   width: number;
   height: number;
   groundY: number;
   safeZoneMaxX?: number;
-  bgImage: string;
-  skyTop: string;
-  skyBottom: string;
-  ambientColor: string;
+  biome: 'bamboo' | 'meadow' | 'swamp' | 'volcano' | 'snow';
+  recommendedRealmIndex: number;
+  recommendedText: string;
+  worldMapPos: { x: number; y: number }; // percentage 0..100 for World Map screen
+  connections: MapId[];
   platforms: Platform[];
   portals: Portal[];
   npc?: MapNpc;
   enemyPool: string[];
   bossId: string;
-  recommendedRealm: string;
 }
 
 export type EnemyVisualKind =
@@ -153,9 +161,12 @@ export type EnemyVisualKind =
   | 'wolf'
   | 'bat'
   | 'skeleton'
-  | 'dragon_guard'
-  | 'demon_general'
+  | 'lava_golem'
+  | 'fire_demon'
+  | 'ice_wraith'
+  | 'thunder_guard'
   | 'boss_fox'
+  | 'boss_volcano'
   | 'boss_dragon';
 
 export interface EnemyTemplate {
@@ -233,6 +244,7 @@ export interface PlayerState {
   attackAnimTimer: number;
   hurtAnimTimer: number;
   invulnTimer: number;
+  shieldTimer: number; // Yêu Đạo shield buff
   ascendTimer: number;
   ascendTick: number;
   tribulationTimer: number;
@@ -269,6 +281,7 @@ export interface EnemyEntity {
   attackCooldown: number;
   attackTimer: number;
   hitFlash: number;
+  freezeTimer: number; // Slow/freeze from Ice Nova
   knockVx: number;
   patrolDir: 1 | -1;
   patrolTimer: number;
@@ -278,7 +291,7 @@ export interface EnemyEntity {
 export interface Projectile {
   uid: number;
   fromPlayer: boolean;
-  kind: 'sword_qi' | 'flying_sword' | 'enemy_orb' | 'boss_flame';
+  kind: 'sword_qi' | 'flying_sword' | 'demon_claw' | 'fire_orb' | 'enemy_orb' | 'boss_flame';
   x: number;
   y: number;
   vx: number;
@@ -287,21 +300,36 @@ export interface Projectile {
   radius: number;
   damage: number;
   color: string;
+  secondaryColor?: string;
   life: number;
   maxLife: number;
   pierce?: number;
+  aoeRadius?: number;
+  pullStrength?: number;
   hitUids?: Set<number>;
   isCrit?: boolean;
 }
 
-export interface SkyStrike {
+export interface PixelVfxEvent {
+  kind:
+    | 'slash'
+    | 'lightning'
+    | 'sword_rain'
+    | 'ice_nova'
+    | 'lava_spike'
+    | 'tornado'
+    | 'blink_afterimage'
+    | 'explosion';
   x: number;
   y: number;
+  facing?: 1 | -1;
   radius: number;
   color: string;
+  secondaryColor?: string;
   life: number;
   maxLife: number;
-  isLightning?: boolean;
+  tickTimer?: number;
+  damagePerTick?: number;
 }
 
 export interface LootDrop {
@@ -326,34 +354,23 @@ export interface FloatingText {
   maxLife: number;
 }
 
-export interface Particle {
+export interface PixelParticle {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  size: number;
   color: string;
   life: number;
   maxLife: number;
   gravity?: number;
 }
 
-export interface SlashEffect {
-  x: number;
-  y: number;
-  facing: 1 | -1;
-  radius: number;
-  color: string;
-  style: 'slash' | 'thrust' | 'spin';
-  life: number;
-  maxLife: number;
-}
-
 export interface AccountSaveFile {
-  version: 3;
+  version: 4;
   accountId: string;
   username: string;
-  passwordHash: string; // Lightweight local hash (empty string = quick login)
+  passwordHash: string;
   characterName: string;
   path: CultivationPath;
   updatedAt: number;

@@ -5,18 +5,21 @@ import {
   deleteAccount,
   ensureSampleAccounts,
   exportAccountJson,
+  getLastAccountId,
   importAccountJson,
   listAccounts,
   verifyLogin,
 } from '../engine/storage';
 import type { GameEngine } from '../game/engine';
-import { drawPathPortrait } from '../game/spriteLoader';
+import { drawPixelChibiHero } from '../game/pixelArt';
 import type { AccountSaveFile, CultivationPath } from '../types';
 
 type MenuTab = 'saves' | 'login' | 'create';
 
 export class AccountMenu {
   private engine: GameEngine;
+  private titleScreen = document.getElementById('title-screen')!;
+  private ingameHud = document.getElementById('ingame-hud')!;
   private backdrop = document.getElementById('modal-account')!;
   private tabsEl = document.getElementById('acc-tabs')!;
   private bodyEl = document.getElementById('acc-body')!;
@@ -28,21 +31,53 @@ export class AccountMenu {
   private errorMsg = '';
   private previewCanvases = new Map<CultivationPath, HTMLCanvasElement>();
   private onToast: (msg: string, tone?: 'info' | 'gold' | 'danger' | 'realm') => void;
+  private onOpenHelp: () => void;
 
   constructor(
     engine: GameEngine,
-    onToast: (msg: string, tone?: 'info' | 'gold' | 'danger' | 'realm') => void
+    onToast: (msg: string, tone?: 'info' | 'gold' | 'danger' | 'realm') => void,
+    onOpenHelp: () => void
   ) {
     this.engine = engine;
     this.onToast = onToast;
+    this.onOpenHelp = onOpenHelp;
 
-    // Default to 'create' if no accounts exist yet
-    if (listAccounts().length === 0) {
-      this.activeTab = 'create';
-    }
+    // Seed 3 sample accounts on first run
+    listAccounts();
+
+    // Title Screen Wooden Buttons (Image 3 style!)
+    document.getElementById('title-btn-play')!.addEventListener('click', () => {
+      this.open('create');
+    });
+
+    document.getElementById('title-btn-continue')!.addEventListener('click', () => {
+      const accounts = listAccounts();
+      const lastId = getLastAccountId();
+      const target =
+        accounts.find((a) => a.accountId === lastId) ??
+        accounts.find((a) => !a.passwordHash) ??
+        accounts[0];
+      if (!target) {
+        this.open('create');
+        return;
+      }
+      if (target.passwordHash) {
+        this.open('saves');
+      } else {
+        this.enterWithAccount(target);
+      }
+    });
+
+    document.getElementById('title-btn-accounts')!.addEventListener('click', () => {
+      this.open('saves');
+    });
+
+    document.getElementById('title-btn-help')!.addEventListener('click', () => {
+      this.onOpenHelp();
+    });
 
     this.closeBtn.addEventListener('click', () => {
-      if (this.engine.loggedIn) this.close();
+      this.close();
     });
 
     this.fileInput.addEventListener('change', () => {
@@ -50,14 +85,13 @@ export class AccountMenu {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const text = String(reader.result ?? '');
-        const res = importAccountJson(text);
+        const res = importAccountJson(String(reader.result ?? ''));
         if (!res.ok) {
           this.errorMsg = res.error;
           this.render();
         } else {
           this.errorMsg = '';
-          this.onToast(`📂 Đã nhập file save của ${res.account.characterName}!`, 'gold');
+          this.onToast(`Đã nhập file save của ${res.account.characterName}!`, 'gold');
           this.enterWithAccount(res.account);
         }
         this.fileInput.value = '';
@@ -65,7 +99,13 @@ export class AccountMenu {
       reader.readAsText(file);
     });
 
-    this.open();
+    this.showTitleScreen();
+  }
+
+  public showTitleScreen(): void {
+    this.backdrop.classList.add('hidden');
+    this.ingameHud.classList.add('hidden');
+    this.titleScreen.classList.remove('hidden');
   }
 
   public isOpen(): boolean {
@@ -76,16 +116,9 @@ export class AccountMenu {
     this.engine.saveNow();
     this.engine.paused = true;
     this.engine.clearInputs();
-    if (preferredTab) {
-      this.activeTab = preferredTab;
-    } else if (listAccounts().length === 0) {
-      this.activeTab = 'create';
-    } else {
-      this.activeTab = 'saves';
-    }
+    this.activeTab = preferredTab ?? (listAccounts().length > 0 ? 'saves' : 'create');
     this.errorMsg = '';
     this.backdrop.classList.remove('hidden');
-    this.closeBtn.classList.toggle('hidden', !this.engine.loggedIn);
     this.render();
   }
 
@@ -99,13 +132,26 @@ export class AccountMenu {
   public tickPreviews(time: number): void {
     if (!this.isOpen()) return;
     this.previewCanvases.forEach((canvas, path) => {
-      const anim = path === this.selectedPath ? 'attack1' : 'idle';
-      drawPathPortrait(canvas, path, time, anim, path === this.selectedPath ? 1.05 : 0.92);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(Math.round(canvas.width / 2), Math.round(canvas.height * 0.9));
+      drawPixelChibiHero(ctx, {
+        path,
+        pose: path === this.selectedPath ? 'attack' : 'idle',
+        time,
+        facing: 1,
+        scale: 3.4,
+      });
+      ctx.restore();
     });
   }
 
   private enterWithAccount(acc: AccountSaveFile): void {
     this.engine.loadAccount(acc);
+    this.titleScreen.classList.add('hidden');
+    this.ingameHud.classList.remove('hidden');
     this.close();
   }
 
@@ -114,15 +160,15 @@ export class AccountMenu {
     this.previewCanvases.clear();
 
     const tabs: { id: MenuTab; label: string }[] = [
-      { id: 'saves', label: `💾 File Save (${accounts.length})` },
-      { id: 'login', label: '🔑 Đăng Nhập' },
-      { id: 'create', label: '✨ Tạo Nhân Vật (Tiên · Ma · Yêu)' },
+      { id: 'saves', label: `File Save (${accounts.length})` },
+      { id: 'login', label: 'Đăng Nhập' },
+      { id: 'create', label: 'Tạo Đạo Hữu (Tiên · Ma · Yêu)' },
     ];
 
     this.tabsEl.innerHTML = '';
     for (const t of tabs) {
       const btn = document.createElement('button');
-      btn.className = `tab-btn ${this.activeTab === t.id ? 'active' : ''}`;
+      btn.className = `antique-btn ${this.activeTab === t.id ? 'primary' : ''}`;
       btn.textContent = t.label;
       btn.addEventListener('click', () => {
         this.activeTab = t.id;
@@ -140,27 +186,6 @@ export class AccountMenu {
   private renderSavesTab(accounts: AccountSaveFile[]): void {
     const errorHtml = this.errorMsg ? `<div class="acc-error">${this.errorMsg}</div>` : '';
 
-    if (accounts.length === 0) {
-      this.bodyEl.innerHTML = `
-        ${errorHtml}
-        <div class="empty-saves">
-          <p>Chưa có tài khoản / file save nào trên máy này.</p>
-          <div class="empty-actions">
-            <button id="btn-go-create" class="action-btn accent">✨ Tạo Nhân Vật Tiên · Ma · Yêu</button>
-            <button id="btn-import-empty" class="action-btn">📂 Nhập File Save (.json)</button>
-          </div>
-        </div>
-      `;
-      document.getElementById('btn-go-create')?.addEventListener('click', () => {
-        this.activeTab = 'create';
-        this.render();
-      });
-      document.getElementById('btn-import-empty')?.addEventListener('click', () => {
-        this.fileInput.click();
-      });
-      return;
-    }
-
     const cardsHtml = accounts
       .map((acc) => {
         const pathDef = CULTIVATION_PATHS[acc.path];
@@ -169,13 +194,13 @@ export class AccountMenu {
         const dateStr = new Date(acc.updatedAt).toLocaleString('vi-VN');
         const hasPwd = Boolean(acc.passwordHash);
         return `
-          <div class="save-card ${isActive ? 'active-save' : ''}" style="border-color:${pathDef.primaryColor}66">
-            <div class="save-left">
+          <div class="save-card">
+            <div>
               <div class="save-title-row">
                 <span class="save-char-name">${escapeHtml(acc.characterName)}</span>
-                <span class="path-pill" style="color:${pathDef.primaryColor};border-color:${pathDef.primaryColor}88">${pathDef.name}</span>
-                ${hasPwd ? '<span class="lock-tag" title="Tài khoản có mật khẩu">🔒</span>' : ''}
-                ${isActive ? '<span class="playing-tag">Đang chơi</span>' : ''}
+                <span class="path-pill" style="color:${pathDef.primaryColor};border-color:${pathDef.primaryColor}">${pathDef.name}</span>
+                ${hasPwd ? '<span class="path-pill" style="color:#fde047;border-color:#fde047">Có MK</span>' : ''}
+                ${isActive ? '<span class="path-pill" style="color:#56d6b0;border-color:#56d6b0">Đang Chơi</span>' : ''}
               </div>
               <div class="save-meta">
                 TK: <strong>${escapeHtml(acc.username)}</strong> ·
@@ -183,14 +208,14 @@ export class AccountMenu {
                 Tu Vi: <strong>${acc.tuVi.toLocaleString('vi-VN')}</strong> ·
                 Linh Thạch: <strong>${acc.spiritStones.toLocaleString('vi-VN')}</strong>
               </div>
-              <div class="save-time">Lưu gần nhất: ${dateStr} · Yêu thú: ${acc.kills} · Boss: ${acc.bossKills}</div>
+              <div class="save-time">Lưu lúc: ${dateStr} · Yêu thú: ${acc.kills} · Boss: ${acc.bossKills}</div>
             </div>
             <div class="save-actions">
-              <button class="buy-btn play-save-btn" data-id="${acc.accountId}">
+              <button class="antique-btn primary play-save-btn" data-id="${acc.accountId}">
                 ${isActive ? 'Tiếp Tục' : hasPwd ? 'Đăng Nhập' : 'Vào Chơi'}
               </button>
-              <button class="action-btn export-save-btn" data-id="${acc.accountId}" title="Tải file save .json về máy">⬇ Xuất</button>
-              <button class="danger-btn del-save-btn" data-id="${acc.accountId}" title="Xóa tài khoản này">✕</button>
+              <button class="antique-btn export-save-btn" data-id="${acc.accountId}">Xuất .json</button>
+              <button class="antique-btn danger del-save-btn" data-id="${acc.accountId}">Xóa</button>
             </div>
           </div>
         `;
@@ -199,23 +224,23 @@ export class AccountMenu {
 
     this.bodyEl.innerHTML = `
       ${errorHtml}
-      <div class="save-list">${cardsHtml}</div>
+      <div class="save-list">${cardsHtml || '<p style="text-align:center">Chưa có file save nào.</p>'}</div>
       <div class="save-hint">
-        💡 Mẹo: Acc mẫu <strong>tien_demo</strong> &amp; <strong>ma_demo</strong> vào ngay không cần mật khẩu · Acc GM <strong>admin</strong> mật khẩu là <code>admin</code> (Full Quy Khư Cảnh + 6 phi kiếm).
+        Tài khoản mẫu: <strong>tien_demo</strong> &amp; <strong>ma_demo</strong> vào ngay không cần mật khẩu · Acc GM <strong>admin</strong> mật khẩu <code>admin</code> (Quy Khư Tiên Đế).
       </div>
       <div class="save-footer-bar">
         <div class="save-footer-left">
-          <button id="btn-import-json" class="action-btn">📂 Nhập File Save (.json)</button>
-          <button id="btn-restore-samples" class="action-btn">🎁 Khôi Phục Acc Mẫu</button>
+          <button id="btn-import-json" class="antique-btn">Nhập File Save (.json)</button>
+          <button id="btn-restore-samples" class="antique-btn">Khôi Phục 3 Acc Mẫu</button>
         </div>
-        <button id="btn-new-char-shortcut" class="action-btn accent">➕ Tạo Nhân Vật Mới</button>
+        <button id="btn-new-char-shortcut" class="antique-btn primary">Tạo Nhân Vật Mới</button>
       </div>
     `;
 
     document.getElementById('btn-import-json')?.addEventListener('click', () => this.fileInput.click());
     document.getElementById('btn-restore-samples')?.addEventListener('click', () => {
       ensureSampleAccounts(true);
-      this.onToast('🎁 Đã khôi phục 3 tài khoản mẫu (tien_demo, ma_demo, admin)!', 'gold');
+      this.onToast('Đã khôi phục 3 tài khoản mẫu!', 'gold');
       this.render();
     });
     document.getElementById('btn-new-char-shortcut')?.addEventListener('click', () => {
@@ -250,19 +275,17 @@ export class AccountMenu {
       btn.addEventListener('click', () => {
         const id = btn.dataset.id!;
         const acc = accounts.find((a) => a.accountId === id);
-        if (this.engine.loggedIn && this.engine.player.accountId === id) {
-          this.engine.saveNow();
-        }
+        if (this.engine.loggedIn && this.engine.player.accountId === id) this.engine.saveNow();
         const json = exportAccountJson(id);
         if (!json || !acc) return;
         const blob = new Blob([json], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `save-${acc.username}-${acc.path}.json`;
+        a.download = `tutienky-${acc.username}-${acc.path}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        this.onToast(`💾 Đã xuất file save-${acc.username}-${acc.path}.json!`, 'gold');
+        this.onToast(`Đã xuất file tutienky-${acc.username}-${acc.path}.json!`, 'gold');
       });
     });
 
@@ -270,11 +293,10 @@ export class AccountMenu {
       btn.addEventListener('click', () => {
         const acc = accounts.find((a) => a.accountId === btn.dataset.id);
         if (!acc) return;
-        if (window.confirm(`Xóa vĩnh viễn tài khoản "${acc.username}" (${acc.characterName})?`)) {
+        if (window.confirm(`Xóa vĩnh viễn tài khoản "${acc.username}"?`)) {
           deleteAccount(acc.accountId);
           if (this.engine.player.accountId === acc.accountId) {
-            this.engine.loggedIn = false;
-            this.closeBtn.classList.add('hidden');
+            this.engine.logout();
           }
           this.render();
         }
@@ -289,15 +311,15 @@ export class AccountMenu {
       <form id="login-form" class="auth-form" autocomplete="off">
         <label>
           <span>Tên Tài Khoản (vd: admin, tien_demo, ma_demo)</span>
-          <input id="login-username" name="game_login_user" type="text" autocomplete="off" placeholder="Nhập tên tài khoản..." required />
+          <input id="login-username" name="ttk_user" type="text" autocomplete="off" placeholder="Nhập tên tài khoản..." required />
         </label>
         <label>
-          <span>Mật Khẩu (acc mẫu admin: <code>admin</code> · acc khác để trống)</span>
-          <input id="login-password" name="game_login_pass" type="password" autocomplete="new-password" placeholder="Để trống nếu không đặt..." />
+          <span>Mật Khẩu (admin: admin · acc khác để trống)</span>
+          <input id="login-password" name="ttk_pass" type="password" autocomplete="new-password" placeholder="Để trống nếu không đặt..." />
         </label>
-        <div class="auth-form-actions">
-          <button type="submit" class="action-btn accent">🔑 Đăng Nhập Vào Tu Luyện</button>
-          <button type="button" id="btn-login-import" class="action-btn">📂 Nhập File Save (.json)</button>
+        <div class="create-footer">
+          <button type="button" id="btn-login-import" class="antique-btn">Nhập File .json</button>
+          <button type="submit" class="antique-btn primary">Đăng Nhập</button>
         </div>
       </form>
     `;
@@ -323,8 +345,8 @@ export class AccountMenu {
     const pathCardsHtml = PATH_LIST.map((pathDef) => {
       const selected = pathDef.id === this.selectedPath;
       return `
-        <div class="path-card ${selected ? 'selected' : ''}" data-path="${pathDef.id}" style="--path-color:${pathDef.primaryColor}">
-          <canvas class="path-preview-canvas" data-path="${pathDef.id}" width="150" height="124"></canvas>
+        <div class="path-card ${selected ? 'selected' : ''}" data-path="${pathDef.id}">
+          <canvas class="path-preview-canvas" data-path="${pathDef.id}" width="96" height="112"></canvas>
           <div class="path-card-name" style="color:${pathDef.primaryColor}">${pathDef.name}</div>
           <div class="path-card-title">${pathDef.title}</div>
           <p class="path-card-desc">${pathDef.description}</p>
@@ -341,31 +363,29 @@ export class AccountMenu {
         <div class="create-inputs">
           <label>
             <span>Tên Tài Khoản *</span>
-            <input id="reg-username" name="game_reg_user" type="text" maxlength="20" autocomplete="off" placeholder="vd: duc03" required />
+            <input id="reg-username" name="ttk_reg_u" type="text" maxlength="20" autocomplete="off" placeholder="vd: dao_huu_01" required />
           </label>
           <label>
             <span>Mật Khẩu (tùy chọn)</span>
-            <input id="reg-password" name="game_reg_pass" type="password" maxlength="24" autocomplete="new-password" placeholder="Để trống nếu muốn vào nhanh" />
+            <input id="reg-password" name="ttk_reg_p" type="password" maxlength="24" autocomplete="new-password" placeholder="Để trống nếu vào nhanh" />
           </label>
           <label>
             <span>Đạo Hiệu / Tên Nhân Vật *</span>
-            <input id="reg-charname" name="game_reg_char" type="text" maxlength="20" autocomplete="off" placeholder="vd: Thanh Vân Tử" required />
+            <input id="reg-charname" name="ttk_reg_c" type="text" maxlength="20" autocomplete="off" placeholder="vd: Thanh Vân Tử" required />
           </label>
         </div>
 
-        <div class="path-section-label">Chọn Thể Hệ Tu Luyện (Model &amp; Bộ Kỹ Năng Riêng):</div>
         <div class="path-grid">${pathCardsHtml}</div>
 
         <div class="create-footer">
-          <button type="button" id="btn-create-import" class="action-btn">📂 Có sẵn File Save? Nhập .json</button>
-          <button type="submit" class="action-btn accent">⚔️ Khai Mở Đạo Đồ — Vào Game!</button>
+          <button type="button" id="btn-create-import" class="antique-btn">Nhập File Save (.json)</button>
+          <button type="submit" class="antique-btn primary">Khai Mở Đạo Đồ — Vào Game</button>
         </div>
       </form>
     `;
 
     this.bodyEl.querySelectorAll<HTMLCanvasElement>('.path-preview-canvas').forEach((cv) => {
-      const path = cv.dataset.path as CultivationPath;
-      this.previewCanvases.set(path, cv);
+      this.previewCanvases.set(cv.dataset.path as CultivationPath, cv);
     });
 
     this.bodyEl.querySelectorAll<HTMLElement>('.path-card').forEach((card) => {
@@ -383,7 +403,6 @@ export class AccountMenu {
       const username = (document.getElementById('reg-username') as HTMLInputElement).value;
       const password = (document.getElementById('reg-password') as HTMLInputElement).value;
       const charName = (document.getElementById('reg-charname') as HTMLInputElement).value;
-
       const res = createAccount(username, password, charName, this.selectedPath);
       if (!res.ok) {
         this.errorMsg = res.error;

@@ -28,7 +28,7 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
   let attackSpeed = 1 + path.bonuses.attackSpeedBonus + player.realmIndex * 0.03;
   let lifeSteal = path.bonuses.lifeStealBonus;
 
-  const slots: EquipmentSlot[] = ['sword', 'robe', 'relic'];
+  const slots: EquipmentSlot[] = ['weapon', 'armor', 'pendant', 'relic', 'mount', 'boots'];
   for (const slot of slots) {
     const id = player.equipment[slot];
     if (!id) continue;
@@ -45,13 +45,11 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
     if (b.lifeSteal) lifeSteal += b.lifeSteal;
   }
 
-  // Apply cultivation path multipliers
   maxHp *= path.bonuses.hpMult;
   maxMp *= path.bonuses.mpMult;
   atk *= path.bonuses.atkMult;
   def *= path.bonuses.defMult;
 
-  // Active Skill 5: Ascension / Transformation Buff
   if (player.ascendTimer > 0) {
     atk *= 1.75;
     attackSpeed += 0.35;
@@ -67,8 +65,8 @@ export function computePlayerStats(player: PlayerState): PlayerStats {
     def: Math.round(def),
     critChance: Math.min(0.88, critChance),
     critMult: 1.85,
-    moveSpeed: Math.min(460, Math.round(moveSpeed)),
-    attackSpeed: Math.min(2.8, attackSpeed),
+    moveSpeed: Math.min(480, Math.round(moveSpeed)),
+    attackSpeed: Math.min(2.9, attackSpeed),
     lifeSteal: Math.min(0.45, lifeSteal),
     mpRegenMult: path.bonuses.mpRegenMult,
   };

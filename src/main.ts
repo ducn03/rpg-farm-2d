@@ -13,21 +13,29 @@ let accountMenu: AccountMenu;
 const engine = new GameEngine({
   onToast: (msg, tone) => ui?.showToast(msg, tone),
   onUiDirty: () => ui?.refreshModals(),
-  onToggleShop: () => ui?.toggleModal('shop'),
-  onToggleStats: () => ui?.toggleModal('stats'),
+  onOpenInventory: (tab) => ui?.openInventory(tab),
   onAccountLoaded: () => {
     ui?.buildSkillBar();
     ui?.refreshModals();
   },
+  onLoggedOut: () => {
+    ui?.closeAllModals();
+    accountMenu?.showTitleScreen();
+    ui?.showToast('Đã lưu tiến trình và đăng xuất!', 'info');
+  },
 });
 
 ui = new GameUI(engine, () => accountMenu?.open('saves'));
-accountMenu = new AccountMenu(engine, (msg, tone) => ui.showToast(msg, tone));
+accountMenu = new AccountMenu(
+  engine,
+  (msg, tone) => ui.showToast(msg, tone),
+  () => ui.openHelp()
+);
 
 renderer.resize();
 window.addEventListener('resize', () => renderer.resize());
 
-// 100% Keyboard-first gameplay (disabled automatically while typing in account inputs)
+// 100% Keyboard-first controls
 window.addEventListener('keydown', (e) => {
   const tag = (e.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
