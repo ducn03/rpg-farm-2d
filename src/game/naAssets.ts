@@ -55,10 +55,16 @@ export const MONSTER_SRCS: Record<EnemyEntity['visual'], string> = {
 };
 
 export const CHAR_SRCS: Record<CultivationPath | 'elder', string> = {
-  tien: '/na/chars/tien.png',
-  ma: '/na/chars/ma.png',
-  yeu: '/na/chars/yeu.png',
-  elder: '/na/chars/elder.png',
+  tien: '/lpc/tien.png',
+  ma: '/lpc/ma.png',
+  yeu: '/lpc/yeu.png',
+  elder: '/lpc/elder.png',
+};
+
+export const LPC_ENEMY_SRCS: Partial<Record<EnemyEntity['visual'], string>> = {
+  bandit: '/lpc/bandit.png',
+  skeleton: '/lpc/skeleton.png',
+  boss_fox: '/lpc/boss_fox.png',
 };
 
 export const TILE_SRCS = {
@@ -87,6 +93,9 @@ export function getItemIconSrc(itemId: string): string {
 export function preloadNaAssets(): void {
   Object.values(TILE_SRCS).forEach(getImg);
   Object.values(CHAR_SRCS).forEach(getImg);
+  Object.values(LPC_ENEMY_SRCS).forEach((s) => {
+    if (s) getImg(s);
+  });
   Object.values(MONSTER_SRCS).forEach(getImg);
   Object.values(FX_SHEETS).forEach((s) => getImg(s.src));
   Object.values(PROJ_SHEETS).forEach((s) => getImg(s.src));
@@ -96,6 +105,51 @@ export function preloadNaAssets(): void {
   getImg('/na/items/wpn_purple_thunder.png');
   getImg('/na/items/wpn_quykhu.png');
   getImg('/na/items/elx_1.png');
+}
+
+// LPC 64x64 walk sheets store directions in rows: 0=up, 1=left, 2=down, 3=right.
+// Our FacingDir is: 0=down, 1=up, 2=left, 3=right.
+const LPC_DIR_TO_ROW: Record<0 | 1 | 2 | 3, number> = {
+  0: 2,
+  1: 0,
+  2: 1,
+  3: 3,
+};
+
+/**
+ * Draws a tall slender 64x64 LPC Hi-Bit pixel character frame (9 walk columns x 4 direction rows).
+ * Anchor (x, y) is the character's ground foot contact point.
+ */
+export function drawLpcActor(
+  ctx: CanvasRenderingContext2D,
+  src: string,
+  dir: 0 | 1 | 2 | 3,
+  frame: number,
+  x: number,
+  y: number,
+  scale = 1.48
+): boolean {
+  const img = getImg(src);
+  if (!img) return false;
+  const col = ((Math.floor(frame) % 9) + 9) % 9;
+  const row = LPC_DIR_TO_ROW[dir];
+  const dw = Math.round(64 * scale);
+  const dh = Math.round(64 * scale);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    img,
+    col * 64,
+    row * 64,
+    64,
+    64,
+    Math.round(x - dw / 2),
+    Math.round(y - 60 * scale),
+    dw,
+    dh
+  );
+  ctx.restore();
+  return true;
 }
 
 /**

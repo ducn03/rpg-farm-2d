@@ -7,7 +7,7 @@ import { exportAccountJson } from '../engine/storage';
 import type { GameEngine } from '../game/engine';
 import {
   CHAR_SRCS,
-  drawNaActor,
+  drawLpcActor,
   drawXianxiaFormation,
   getImg,
   getItemIconSrc,
@@ -321,14 +321,14 @@ export class GameUI {
         const cw = this.dollCanvas.width;
         const ch = this.dollCanvas.height;
         ctx.clearRect(0, 0, cw, ch);
-        drawXianxiaFormation(ctx, cw / 2, ch * 0.78, 46, pathDef.primaryColor, this.engine.time, 0.55);
-        const row = Math.floor(this.engine.time * 4) % 4;
-        drawNaActor(ctx, CHAR_SRCS[p.path], 0, row, cw / 2, ch * 0.82, 4.4);
+        drawXianxiaFormation(ctx, cw / 2, ch * 0.84, 46, pathDef.primaryColor, this.engine.time, 0.58);
+        const frame = 1 + (Math.floor(this.engine.time * 7) % 8);
+        drawLpcActor(ctx, CHAR_SRCS[p.path], 0, frame, cw / 2, ch * 0.87, 1.9);
         const wpnId = p.equipment.weapon ?? (p.path === 'ma' ? 'wpn_blood_blade' : p.path === 'yeu' ? 'wpn_quykhu' : 'wpn_qingfeng');
         const wpnImg = getImg(getItemIconSrc(wpnId));
         if (wpnImg) {
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(wpnImg, Math.round(cw * 0.72), Math.round(ch * 0.25 + Math.sin(this.engine.time * 4) * 4), 26, 46);
+          ctx.drawImage(wpnImg, Math.round(cw * 0.74), Math.round(ch * 0.24 + Math.sin(this.engine.time * 4) * 4), 24, 44);
         }
       }
     }
