@@ -3,6 +3,7 @@ import { getRealm } from '../data/realms';
 import {
   createAccount,
   deleteAccount,
+  ensureSampleAccounts,
   exportAccountJson,
   importAccountJson,
   listAccounts,
@@ -199,13 +200,24 @@ export class AccountMenu {
     this.bodyEl.innerHTML = `
       ${errorHtml}
       <div class="save-list">${cardsHtml}</div>
+      <div class="save-hint">
+        💡 Mẹo: Acc mẫu <strong>tien_demo</strong> &amp; <strong>ma_demo</strong> vào ngay không cần mật khẩu · Acc GM <strong>admin</strong> mật khẩu là <code>admin</code> (Full Quy Khư Cảnh + 6 phi kiếm).
+      </div>
       <div class="save-footer-bar">
-        <button id="btn-import-json" class="action-btn">📂 Nhập File Save (.json)</button>
-        <button id="btn-new-char-shortcut" class="action-btn accent">➕ Tạo Tài Khoản / Hệ Phái Mới</button>
+        <div class="save-footer-left">
+          <button id="btn-import-json" class="action-btn">📂 Nhập File Save (.json)</button>
+          <button id="btn-restore-samples" class="action-btn">🎁 Khôi Phục Acc Mẫu</button>
+        </div>
+        <button id="btn-new-char-shortcut" class="action-btn accent">➕ Tạo Nhân Vật Mới</button>
       </div>
     `;
 
     document.getElementById('btn-import-json')?.addEventListener('click', () => this.fileInput.click());
+    document.getElementById('btn-restore-samples')?.addEventListener('click', () => {
+      ensureSampleAccounts(true);
+      this.onToast('🎁 Đã khôi phục 3 tài khoản mẫu (tien_demo, ma_demo, admin)!', 'gold');
+      this.render();
+    });
     document.getElementById('btn-new-char-shortcut')?.addEventListener('click', () => {
       this.activeTab = 'create';
       this.render();
@@ -274,14 +286,14 @@ export class AccountMenu {
     const errorHtml = this.errorMsg ? `<div class="acc-error">${this.errorMsg}</div>` : '';
     this.bodyEl.innerHTML = `
       ${errorHtml}
-      <form id="login-form" class="auth-form">
+      <form id="login-form" class="auth-form" autocomplete="off">
         <label>
-          <span>Tên Tài Khoản</span>
-          <input id="login-username" type="text" placeholder="Nhập tên tài khoản đã tạo..." required />
+          <span>Tên Tài Khoản (vd: admin, tien_demo, ma_demo)</span>
+          <input id="login-username" name="game_login_user" type="text" autocomplete="off" placeholder="Nhập tên tài khoản..." required />
         </label>
         <label>
-          <span>Mật Khẩu (để trống nếu không đặt)</span>
-          <input id="login-password" type="password" placeholder="Nhập mật khẩu..." />
+          <span>Mật Khẩu (acc mẫu admin: <code>admin</code> · acc khác để trống)</span>
+          <input id="login-password" name="game_login_pass" type="password" autocomplete="new-password" placeholder="Để trống nếu không đặt..." />
         </label>
         <div class="auth-form-actions">
           <button type="submit" class="action-btn accent">🔑 Đăng Nhập Vào Tu Luyện</button>
@@ -325,19 +337,19 @@ export class AccountMenu {
 
     this.bodyEl.innerHTML = `
       ${errorHtml}
-      <form id="create-form" class="create-form">
+      <form id="create-form" class="create-form" autocomplete="off">
         <div class="create-inputs">
           <label>
             <span>Tên Tài Khoản *</span>
-            <input id="reg-username" type="text" maxlength="20" placeholder="vd: duc03" required />
+            <input id="reg-username" name="game_reg_user" type="text" maxlength="20" autocomplete="off" placeholder="vd: duc03" required />
           </label>
           <label>
             <span>Mật Khẩu (tùy chọn)</span>
-            <input id="reg-password" type="password" maxlength="24" placeholder="Để trống nếu muốn vào nhanh" />
+            <input id="reg-password" name="game_reg_pass" type="password" maxlength="24" autocomplete="new-password" placeholder="Để trống nếu muốn vào nhanh" />
           </label>
           <label>
             <span>Đạo Hiệu / Tên Nhân Vật *</span>
-            <input id="reg-charname" type="text" maxlength="20" placeholder="vd: Thanh Vân Tử" required />
+            <input id="reg-charname" name="game_reg_char" type="text" maxlength="20" autocomplete="off" placeholder="vd: Thanh Vân Tử" required />
           </label>
         </div>
 

@@ -557,6 +557,21 @@ kbd {
 .save-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .save-actions .buy-btn { width: auto; padding: 7px 14px; }
 
+.save-hint {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+.save-hint code {
+  background: rgba(15, 23, 42, 0.9);
+  color: #fde047;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
 .save-footer-bar {
   display: flex;
   justify-content: space-between;
@@ -564,6 +579,7 @@ kbd {
   padding-top: 6px;
   border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
+.save-footer-left { display: flex; gap: 8px; }
 
 .auth-form {
   display: flex;

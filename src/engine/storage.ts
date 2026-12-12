@@ -2,6 +2,7 @@ import type { AccountSaveFile, CultivationPath, PlayerState } from '../types';
 
 const ACCOUNTS_KEY = 'ngu_kiem_tu_tien_accounts_v3';
 const LAST_ACCOUNT_KEY = 'ngu_kiem_tu_tien_last_account_v3';
+const SEEDED_KEY = 'ngu_kiem_tu_tien_seeded_v3';
 
 function simpleHash(input: string): string {
   if (!input) return '';
@@ -33,7 +34,105 @@ function writeAll(list: AccountSaveFile[]): void {
   }
 }
 
+export function createSampleAccounts(): AccountSaveFile[] {
+  const now = Date.now();
+  return [
+    {
+      version: 3,
+      accountId: 'sample_tien_demo',
+      username: 'tien_demo',
+      passwordHash: '',
+      characterName: 'Thanh Vân Kiếm Tử',
+      path: 'tien',
+      updatedAt: now - 1000,
+      mapId: 'qingyun',
+      realmIndex: 2, // Trúc Cơ Cảnh (đủ mở cả 5 skill!)
+      tuVi: 420,
+      tiemNang: 240,
+      spiritStones: 380,
+      elixirs: 6,
+      allocated: { hp: 2, mp: 2, atk: 3, def: 1, crit: 2 },
+      equipment: { sword: 'swd_qingfeng', robe: 'rob_azure_lotus', relic: 'rel_jade_gourd' },
+      ownedItems: ['swd_qingfeng', 'rob_azure_lotus', 'rel_jade_gourd'],
+      kills: 24,
+      bossKills: 1,
+      killsSinceBoss: 4,
+    },
+    {
+      version: 3,
+      accountId: 'sample_ma_demo',
+      username: 'ma_demo',
+      passwordHash: '',
+      characterName: 'Huyết Sát Ma Tôn',
+      path: 'ma',
+      updatedAt: now - 2000,
+      mapId: 'youming',
+      realmIndex: 5, // Kim Đan Cảnh
+      tuVi: 1850,
+      tiemNang: 680,
+      spiritStones: 1150,
+      elixirs: 10,
+      allocated: { hp: 4, mp: 3, atk: 6, def: 3, crit: 5 },
+      equipment: {
+        sword: 'swd_blood_dragon',
+        robe: 'rob_black_tortoise',
+        relic: 'rel_bagua_mirror',
+      },
+      ownedItems: ['swd_blood_dragon', 'rob_black_tortoise', 'rel_bagua_mirror'],
+      kills: 76,
+      bossKills: 4,
+      killsSinceBoss: 6,
+    },
+    {
+      version: 3,
+      accountId: 'sample_admin_gm',
+      username: 'admin',
+      passwordHash: simpleHash('admin'),
+      characterName: 'Quy Khư Tiên Đế (GM)',
+      path: 'yeu',
+      updatedAt: now,
+      mapId: 'tianjie',
+      realmIndex: 15, // Quy Khư Cảnh (Tiên Đế)
+      tuVi: 999999,
+      tiemNang: 50000,
+      spiritStones: 99999,
+      elixirs: 99,
+      allocated: { hp: 15, mp: 12, atk: 20, def: 15, crit: 12 },
+      equipment: {
+        sword: 'swd_immortal_emperor',
+        robe: 'rob_nine_heavens',
+        relic: 'rel_chaos_pearl',
+      },
+      ownedItems: ['swd_immortal_emperor', 'rob_nine_heavens', 'rel_chaos_pearl'],
+      kills: 500,
+      bossKills: 36,
+      killsSinceBoss: 12,
+    },
+  ];
+}
+
+export function ensureSampleAccounts(force = false): void {
+  const existing = readAll();
+  const alreadySeeded = localStorage.getItem(SEEDED_KEY) === '1';
+  if (!force && (alreadySeeded || existing.length > 0)) return;
+
+  const samples = createSampleAccounts();
+  const merged = [...existing];
+  for (const s of samples) {
+    if (!merged.some((a) => a.username.toLowerCase() === s.username.toLowerCase())) {
+      merged.push(s);
+    }
+  }
+  writeAll(merged);
+  try {
+    localStorage.setItem(SEEDED_KEY, '1');
+  } catch {
+    // Ignore
+  }
+}
+
 export function listAccounts(): AccountSaveFile[] {
+  ensureSampleAccounts(false);
   return readAll().sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
