@@ -50,7 +50,7 @@ body,
 }
 
 .title-sub {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 3px;
@@ -64,7 +64,7 @@ body,
 
 .title-main {
   margin: 8px 0 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 56px;
   letter-spacing: 6px;
   color: #fbe6a2;
@@ -87,7 +87,7 @@ body,
   position: relative;
   width: 100%;
   padding: 13px 18px;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 17px;
   font-weight: 900;
   letter-spacing: 2px;
@@ -149,7 +149,7 @@ body,
   background: linear-gradient(180deg, #3c2b1e 0%, #2a1d14 100%);
   border: 1.5px solid #9f7d47;
   color: #f0dfb9;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 12.5px;
   font-weight: 700;
   padding: 6px 11px;
@@ -223,7 +223,7 @@ body,
 }
 
 .hud-name {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 13px;
   font-weight: 700;
   color: #fbe6a2;
@@ -326,7 +326,7 @@ body,
 .boss-header {
   display: flex;
   justify-content: space-between;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 12.5px;
   font-weight: 700;
   color: #fde047;
@@ -362,7 +362,7 @@ body,
 
 .minimap-label {
   text-align: center;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 11px;
   color: #ebd08e;
   margin-top: 3px;
@@ -586,7 +586,7 @@ body,
 
 .antique-modal-header h2 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 18px;
   color: #f3d478;
 }
@@ -636,7 +636,7 @@ body,
   width: 100%;
   padding: 10px 12px;
   text-align: left;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Cambria', 'Times New Roman', serif;
   font-size: 13.5px;
   font-weight: 700;
   color: #d9c49d;
@@ -717,7 +717,7 @@ body,
 .doll-slot-box.rarity-legendary { border-color: #facc15; }
 
 .doll-slot-empty {
-  font-family: Georgia, serif;
+  font-family: 'Cambria', serif;
   font-size: 11px;
   color: #8c7352;
 }
@@ -770,7 +770,7 @@ body,
 .bag-subtab {
   flex: 1;
   padding: 7px 10px;
-  font-family: Georgia, serif;
+  font-family: 'Cambria', serif;
   font-size: 12.5px;
   font-weight: 700;
   background: #1a120d;
@@ -844,7 +844,7 @@ body,
 }
 
 .inspector-info { flex: 1; }
-.inspector-name { font-family: Georgia, serif; font-size: 14px; font-weight: 700; color: #f3d478; }
+.inspector-name { font-family: 'Cambria', serif; font-size: 14px; font-weight: 700; color: #f3d478; }
 .inspector-bonus { font-size: 11.5px; color: #56d6b0; margin-top: 2px; }
 .inspector-desc { font-size: 11.5px; color: #cbb58d; margin-top: 3px; }
 
@@ -874,7 +874,7 @@ body,
   flex-shrink: 0;
 }
 
-.skill-info-title { font-family: Georgia, serif; font-size: 13.5px; font-weight: 700; color: #f3d478; }
+.skill-info-title { font-family: 'Cambria', serif; font-size: 13.5px; font-weight: 700; color: #f3d478; }
 .skill-info-meta { font-size: 10.5px; color: #7dd3fc; margin-top: 2px; }
 .skill-info-desc { font-size: 11.5px; color: #cbb58d; margin-top: 4px; }
 
@@ -890,7 +890,7 @@ body,
   gap: 12px;
   margin-bottom: 10px;
 }
-.realm-card-title { font-family: Georgia, serif; font-size: 16px; font-weight: 700; }
+.realm-card-title { font-family: 'Cambria', serif; font-size: 16px; font-weight: 700; }
 .realm-card-sub { font-size: 12px; color: #d9c49d; margin-top: 3px; }
 
 .realm-ladder {
@@ -943,7 +943,7 @@ body,
   justify-content: space-between;
   gap: 12px;
 }
-.settings-card h4 { margin: 0 0 3px; font-family: Georgia, serif; color: #f3d478; font-size: 14px; }
+.settings-card h4 { margin: 0 0 3px; font-family: 'Cambria', serif; color: #f3d478; font-size: 14px; }
 .settings-card p { margin: 0; font-size: 12px; color: #cbb58d; }
 .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -990,7 +990,7 @@ body,
 .world-node.here { border-color: #56d6b0; }
 .world-node.warn { border-color: #e87a48; }
 
-.wn-title { font-family: Georgia, serif; font-size: 12.5px; font-weight: 700; color: #fbe6a2; }
+.wn-title { font-family: 'Cambria', serif; font-size: 12.5px; font-weight: 700; color: #fbe6a2; }
 .wn-sub { font-size: 10px; color: #d6c096; margin-top: 1px; }
 .wn-status { font-size: 10px; font-weight: 700; margin-top: 2px; }
 .wn-status.ok { color: #56d6b0; }
@@ -1044,7 +1044,7 @@ body,
   gap: 10px;
 }
 .save-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.save-char-name { font-family: Georgia, serif; font-size: 14.5px; font-weight: 700; color: #fbe6a2; }
+.save-char-name { font-family: 'Cambria', serif; font-size: 14.5px; font-weight: 700; color: #fbe6a2; }
 .path-pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border: 1px solid; }
 .save-meta { font-size: 12px; color: #d6c096; margin-top: 3px; }
 .save-time { font-size: 10.5px; color: #9c8663; margin-top: 2px; }
@@ -1105,7 +1105,7 @@ body,
   box-shadow: inset 0 0 0 1px #fde047;
 }
 .path-preview-canvas { width: 96px; height: 112px; image-rendering: pixelated; }
-.path-card-name { font-family: Georgia, serif; font-size: 15px; font-weight: 700; margin-top: 4px; }
+.path-card-name { font-family: 'Cambria', serif; font-size: 15px; font-weight: 700; margin-top: 4px; }
 .path-card-title { font-size: 11.5px; color: #f3e6cc; margin-top: 1px; }
 .path-card-desc { font-size: 11px; color: #b89f74; margin: 5px 0 6px; line-height: 1.35; }
 .path-perks { margin: 0; padding: 0; list-style: none; font-size: 10.5px; color: #56d6b0; display: flex; flex-direction: column; gap: 2px; }

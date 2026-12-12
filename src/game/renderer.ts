@@ -29,11 +29,11 @@ interface FloorTileSpec {
 }
 
 const BIOME_TILES: Record<MapDefinition['biome'], FloorTileSpec> = {
-  bamboo: { baseSx: 208, baseSy: 176, altSx: 224, altSy: 176, pathSx: 192, pathSy: 128, bgTint: '#3e733b' },
-  meadow: { baseSx: 48, baseSy: 176, altSx: 64, altSy: 176, pathSx: 16, pathSy: 128, bgTint: '#79a838' },
-  swamp: { baseSx: 192, baseSy: 240, altSx: 208, altSy: 288, pathSx: 224, pathSy: 240, bgTint: '#695c50' },
-  volcano: { baseSx: 192, baseSy: 368, altSx: 224, altSy: 368, pathSx: 16, pathSy: 16, bgTint: '#c96b2c' },
-  snow: { baseSx: 16, baseSy: 240, altSx: 48, altSy: 288, pathSx: 16, pathSy: 368, bgTint: '#dfe8f0' },
+  bamboo: { baseSx: 208, baseSy: 176, altSx: 192, altSy: 176, pathSx: 192, pathSy: 128, bgTint: '#3e733b' },
+  meadow: { baseSx: 48, baseSy: 176, altSx: 32, altSy: 176, pathSx: 16, pathSy: 128, bgTint: '#79a838' },
+  swamp: { baseSx: 192, baseSy: 240, altSx: 208, altSy: 240, pathSx: 224, pathSy: 240, bgTint: '#695c50' },
+  volcano: { baseSx: 192, baseSy: 368, altSx: 208, altSy: 368, pathSx: 16, pathSy: 16, bgTint: '#c96b2c' },
+  snow: { baseSx: 16, baseSy: 240, altSx: 32, altSy: 240, pathSx: 16, pathSy: 368, bgTint: '#dfe8f0' },
 };
 
 export class GameRenderer {
@@ -182,9 +182,9 @@ export class GameRenderer {
           ctx.drawImage(floorImg, sx, sy, 16, 16, tx, ty, tileSize, tileSize);
         }
 
-        // Subtle pixel grass/pebble/ice detail sprites from TilesetFloorDetail
-        if (detailImg && !onRoad && hash > 82) {
-          const detCol = (hash % 6) * 16;
+        // Subtle pixel grass/flower/snow detail sprites from TilesetFloorDetail
+        if (detailImg && !onRoad && hash > 88) {
+          const detCol = (hash % 3) * 16;
           const detRow = map.biome === 'snow' ? 48 : map.biome === 'volcano' ? 32 : 0;
           ctx.drawImage(detailImg, detCol, detRow, 16, 16, tx, ty, tileSize, tileSize);
         }
@@ -265,7 +265,7 @@ export class GameRenderer {
     const row = Math.floor(time * 2) % 2;
     drawNaActor(ctx, CHAR_SRCS.elder, 0, row === 0 ? 0 : 2, x, y, 3.2);
 
-    ctx.font = '700 12px "Georgia", serif';
+    ctx.font = '700 12px "Cambria", serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#140d0a';
     ctx.lineWidth = 3.5;
@@ -292,7 +292,7 @@ export class GameRenderer {
     drawXianxiaFormation(ctx, x, y, 64, near ? '#fde047' : '#56d6b0', time * 1.6, 0.85);
     drawNaFxFrame(ctx, FX_SHEETS.circle_spark, (time * 1.2) % 1, x, y - 26, 1.3);
 
-    ctx.font = '700 12px "Georgia", serif';
+    ctx.font = '700 12px "Cambria", serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#140d0a';
     ctx.lineWidth = 3.5;
@@ -375,7 +375,7 @@ export class GameRenderer {
     }
 
     // Nameplate + Realm
-    ctx.font = '700 12px "Georgia", serif';
+    ctx.font = '700 12px "Cambria", serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#140d0a';
     ctx.lineWidth = 3.5;
@@ -437,7 +437,7 @@ export class GameRenderer {
     ctx.fillStyle = e.isBoss ? '#f59e0b' : '#dc2626';
     ctx.fillRect(bx, topY, Math.round(barW * Math.max(0, e.hp / e.maxHp)), barH);
 
-    ctx.font = e.isBoss ? '700 12.5px "Georgia", serif' : '700 10.5px system-ui, sans-serif';
+    ctx.font = e.isBoss ? '700 12.5px "Cambria", serif' : '700 10.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#140d0a';
     ctx.lineWidth = 3;

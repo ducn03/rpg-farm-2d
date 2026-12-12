@@ -164,11 +164,14 @@ export function drawXianxiaFormation(
   ctx.scale(1, 0.58); // 2.5D ground perspective ellipse!
   ctx.globalAlpha = alpha;
 
-  // Soft translucent jade/mystic disc base
-  ctx.fillStyle = `${color}22`;
+  // Subtle translucent inner tint so only the crisp Bagua runes & lines shine
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.14;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.2;
@@ -212,7 +215,7 @@ export function drawXianxiaFormation(
   }
 
   // 8 Small Rune Medallions with ancient Han-Viet Xianxia Seal Characters!
-  ctx.font = `700 ${Math.max(13, Math.round(radius * 0.14))}px "Georgia", serif`;
+  ctx.font = `700 ${Math.max(13, Math.round(radius * 0.14))}px "Cambria", serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
