@@ -1,22 +1,22 @@
-# Ngự Kiếm Tu Tiên 2D — Tiên · Ma · Yêu
+# Tu Tiên Ký — Ngự Kiếm Huyền Hoang (Godot 4.8)
 
-Game **Tiên Hiệp / Kiếm Hiệp 2D đi ngang** chơi **100% bằng bàn phím** (phong cách Ngọc Rồng Online), sử dụng **sprite sheet pixel art vẽ tay thủ công (CC0 — LuizMelo)** cho 3 thể hệ nhân vật & Tiên Bảo Các, kết hợp hệ thống **Tài Khoản · Đăng Nhập · Xuất/Nhập File Save `.json`** và **16 Đại Cảnh Giới**.
+Game nhập vai hành động 2.5D Tu Tiên (Xianxia Action RPG) viết bằng **Godot 4.8 (GDScript)** — chạy thuần GPU 60 FPS, điều khiển **100% bàn phím**, phong cách pixel art Hi-Bit dịu mắt (LPC 64×64 + CC0 VFX).
 
 ## Tính năng chính
-- **Menu Tài Khoản, Đăng Nhập & File Save (`.json`):** Tạo nhiều tài khoản độc lập, đăng nhập mật khẩu hoặc vào nhanh, xuất/nhập file save `.json` để sao lưu hoặc chuyển máy.
-- **3 Thể Hệ Tu Luyện (Model, Chỉ số & Bộ Chiêu Thức Riêng):**
-  - **Tiên Đạo (Thanh Vân Kiếm Tiên)** — *Martial Hero* sprite: nhanh nhẹn, tốc xuất kiếm & hồi Linh Lực cao.
-  - **Ma Đạo (Huyết Sát Ma Tôn)** — *Martial Hero 2 (Kenji)* sprite: công kích, Hội Tâm và hút sinh lực bẩm sinh.
-  - **Yêu Đạo (Hoang Cổ Yêu Hoàng)** — *Fantasy Warrior* sprite: sinh lực & hộ thể vượt trội, chịu đòn cực tốt.
-- **16 Đại Cảnh Giới Tu Luyện:**
-  `Thối Thể Cảnh` → `Luyện Khí Cảnh` → `Trúc Cơ Cảnh` → `Thần Hồn Cảnh` → `Tiên Thiên Cảnh` → `Kim Đan Cảnh` → `Nguyên Anh Cảnh` → `Hóa Thần Cảnh` → `Long Đạo Cảnh` → `Hậu Thổ Cảnh` → `Thương Hải Cảnh` → `Luân Hồi Cảnh` → `Thương Khung Cảnh` → `Thiên Hoàng Cảnh` → `Chân Tiên Cảnh` → `Quy Khư Cảnh (Tiên Đế)`.
-- **Điều khiển 100% bàn phím:** `A/D` chạy · `W`x2 Ngự Kiếm bay · `S` đáp xuống · `Tab` đổi mục tiêu · `1–5` / `J K L U I` chiêu thức (`3/L` gồng KI) · `Q` Linh Đan · `T` Auto-Farm · `E` Cổng/Tiên Các · `B` Cửa Hàng · `C` 16 Cảnh Giới & Tiềm Năng.
+- **3 Thể hệ Tu luyện:** `Tiên Đạo` (Bạch Y Kiếm Tiên), `Ma Đạo` (Hắc Huyết Ma Tôn), `Yêu Đạo` (Băng Hồ Tiên Yêu) — mỗi hệ 6 tuyệt kỹ riêng biệt.
+- **16 Đại Cảnh Giới:** Thối Thể → Luyện Khí → Trúc Cơ → Thần Hồn → Tiên Thiên → Kim Đan → Nguyên Anh → Hóa Thần → Long Đạo → Hậu Thổ → Thương Hải → Luân Hồi → Thương Khung → Thiên Hoàng → Chân Tiên → **Quy Khư Cảnh (Tiên Đế)**.
+- **5 Bản đồ Huyền Hoang:** Thanh Vân Tông, Lạc Nguyên Quốc, U Trạch Quốc, Xích Mạch Quốc, Hàn Phách Quốc (Tuyết Sơn + Trận Pháp Bát Quái 2.5D).
+- **Tài khoản & File Save JSON:** Đăng nhập, tạo nhân vật, lưu đa tài khoản, xuất file `.json`, có sẵn 3 acc mẫu (`tien_demo`, `ma_demo` không mật khẩu · `admin` / `admin` Quy Khư Tiên Đế).
 
-## Chạy ở máy local
+## Điều khiển bàn phím
+- `WASD` / Phím mũi tên: Di chuyển 8 hướng
+- `Space`: Ngự Kiếm Phi Hành (+40% tốc độ, bay qua vật cản)
+- `1–6` hoặc `J K L U I O`: Thi triển 6 tuyệt kỹ
+- `Tab`: Khóa mục tiêu quái / Boss
+- `Q`: Uống Linh Đan · `T`: Tự Động Tu Luyện (Auto-Farm)
+- `E` / `F`: Tương tác Mặc Lão / Cổng Truyền Tống
+- `B`: Hành Trang & Tiên Bảo Các · `C`: Đột Phá 16 Cảnh Giới · `M`: Thế Giới Huyền Hoang · `ESC`: Cài đặt / Đăng xuất
 
-```bash
-npm install
-npm run dev
-```
-
-Mở `http://localhost:5173`.
+## Cách chạy
+- **Chơi game:** Chạy `play_game.bat` (hoặc mở `project.godot` bằng Godot 4.8+).
+- **Mở Godot Editor:** Chạy `open_editor.bat`.
