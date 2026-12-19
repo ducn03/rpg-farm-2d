@@ -51,6 +51,38 @@ func _ready() -> void:
 	_build_modal_shell()
 	_build_toast()
 	_show_title_screen()
+	if OS.get_cmdline_user_args().has("--capture-demo"):
+		_run_demo_capture()
+
+func _run_demo_capture() -> void:
+	var out_dir := "C:/Users/Dinh Duc/.gemini/antigravity/brain/6accc190-48ec-44ce-9dcd-8debfd19f27a/scratch"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/nro_title.png")
+
+	# Log into admin (Quy Khư Tiên Đế) in Thanh Vân Tông and cast Sword Wave + Ki Aura!
+	var res := SaveManager.verify_login("admin", "admin")
+	if bool(res["ok"]):
+		_enter_game(res["account"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	world.player_pos = Vector2(560.0, world.GROUND_Y)
+	world.cast_skill(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/nro_thanhvan.png")
+
+	# Teleport to Hàn Phách Quốc snow biome, fly mid-air near Boss Dragon & cast Sword Rain!
+	world.teleport_to_map("hanphach")
+	await get_tree().process_frame
+	world.player_flying = true
+	world.player_pos = Vector2(1850.0, 420.0)
+	world.cast_skill(3)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/nro_hanphach.png")
+	get_tree().quit()
 
 func _make_panel_style(bg: Color, border: Color, bw: int = 2, radius: int = 6) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -93,8 +125,28 @@ func _build_title_screen() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.11, 0.12, 0.35)
+	dim.color = Color(0.06, 0.09, 0.11, 0.25)
 	title_root.add_child(dim)
+
+	# Showcase HD Anime Xianxia Cultivators flanking the Title Screen cleanly on the grass!
+	var left_hero := TextureRect.new()
+	left_hero.texture = load("res://assets/hd/hero_tien.png")
+	left_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left_hero.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	left_hero.position = Vector2(58, -458)
+	left_hero.size = Vector2(345, 365)
+	title_root.add_child(left_hero)
+
+	var right_hero := TextureRect.new()
+	right_hero.texture = load("res://assets/hd/hero_yeu.png")
+	right_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	right_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right_hero.flip_h = true
+	right_hero.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	right_hero.position = Vector2(-403, -458)
+	right_hero.size = Vector2(345, 365)
+	title_root.add_child(right_hero)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -613,7 +665,15 @@ func _render_account_modal() -> void:
 			pcard.add_theme_stylebox_override("panel", _make_panel_style(Color("#36261a") if selected else Color("#281c14"), pdef["color"] if selected else Color("#6e5330"), 2, 6))
 			path_row.add_child(pcard)
 			var pv := VBoxContainer.new()
+			pv.alignment = BoxContainer.ALIGNMENT_CENTER
 			pcard.add_child(pv)
+
+			var preview := TextureRect.new()
+			preview.texture = load(String(pdef["sprite"]))
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			preview.custom_minimum_size = Vector2(150, 150)
+			pv.add_child(preview)
 
 			var b_sel := Button.new()
 			b_sel.text = "%s — %s" % [String(pdef["name"]), String(pdef["title"])]
@@ -794,12 +854,12 @@ func _open_help_modal() -> void:
 	_clear_modal_body()
 	modal_title_lbl.text = "Hướng Dẫn Điều Khiển (100% Bàn Phím)"
 	var lines := [
-		"• WASD / Phím mũi tên: Di chuyển 8 hướng mượt 60 FPS.",
-		"• Space: Bật/Tắt Ngự Kiếm Phi Hành (+40% tốc độ, lướt qua cây & đá).",
-		"• 1–6 hoặc J K L U I O: Thi triển 6 Tuyệt Kỹ theo hệ Tiên / Ma / Yêu.",
-		"• Tab: Khóa mục tiêu quái / Boss kế tiếp.",
-		"• Q: Uống Hồi Nguyên Linh Đan · T: Bật/Tắt Tự Động Farm.",
-		"• E / F: Tương tác Mặc Lão hoặc bước qua Cổng Truyền Tống.",
+		"• A / D (hoặc ← / →): Chạy lùi / tiến 2D Side-View kiểu Ngọc Rồng Online.",
+		"• W / ↑: Nhảy lên bậc đá — Bấm W lần 2 trên không (hoặc Space) để Ngự Kiếm bay tự do!",
+		"• S / ↓: Tụt xuống xuyên bậc đá tầng trên, hoặc đáp nhanh xuống đất khi đang bay/rơi.",
+		"• 1–6 hoặc J K L U I O: Thi triển 6 Tuyệt Kỹ (Chém kiếm khí, Chưởng sóng, Gồng Linh Khí, Vạn Kiếm, Chân Thân!).",
+		"• Tab: Khóa mục tiêu quái / Boss · Q: Uống Hồi Nguyên Linh Đan · T: Tự Động Farm.",
+		"• E / F: Tương tác Mặc Lão hoặc bước vào Cổng Chuyển Khu ở 2 đầu bản đồ.",
 		"• B: Hành Trang & Tiên Các · C: Đột Phá 16 Cảnh Giới · M: Thế Giới Huyền Hoang.",
 		"• Tài khoản mẫu: tien_demo, ma_demo (không mật khẩu) · admin / admin (Quy Khư Tiên Đế).",
 	]
@@ -841,7 +901,7 @@ func _sync_hud() -> void:
 		hud_tuvi_txt.text = "%d/%d" % [int(acc["tu_vi"]), req]
 
 	hud_stone_lbl.text = "Linh Thạch: %d" % int(acc["spirit_stones"])
-	hud_mode_lbl.text = "Chân Thân %.1fs" % world.player_ascend_timer if world.player_ascend_timer > 0.0 else ("Tụ Linh" if world.player_meditating else ("Ngự Kiếm" if world.player_flying else "Công %d · Thủ %d" % [int(st["atk"]), int(st["def"])]))
+	hud_mode_lbl.text = "Chân Thân %.1fs" % world.player_ascend_timer if world.player_ascend_timer > 0.0 else ("Gồng Linh Khí" if world.player_charging else ("Ngự Kiếm Bay" if world.player_flying else "Công %d · Thủ %d" % [int(st["atk"]), int(st["def"])]))
 	hud_map_lbl.text = "%s\n%s" % [String(mdef["name"]), String(mdef["subtitle"])]
 
 	hud_elixir_btn.text = "[Q] Đan (%d)" % int(acc.get("elixirs", 0))
@@ -858,7 +918,7 @@ func _sync_hud() -> void:
 		elif cd > 0.0:
 			skill_btns[i].text = "[%s]\n%.1fs" % [String(s["key"]), cd]
 		else:
-			skill_btns[i].text = "[%s]\n%s" % [String(s["key"]), String(s["name"]).left(11)]
+			skill_btns[i].text = "[%s]\n%s" % [String(s["key"]), String(s.get("short", s["name"]))]
 
 	var boss_found: Dictionary = {}
 	for e in world.enemies:
