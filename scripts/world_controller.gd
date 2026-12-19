@@ -12,10 +12,10 @@ const MOVE_SPEED: float = 340.0
 const FLY_SPEED: float = 450.0
 
 const ENEMY_TEXTURES: Dictionary = {
-	"wolf": "res://assets/hd/mob_wolf.png",
-	"cultivator": "res://assets/hd/mob_cultivator.png",
-	"boss_fox": "res://assets/hd/boss_fox.png",
-	"boss_dragon": "res://assets/hd/boss_dragon.png",
+	"wolf": "res://assets/px/mob_wolf.png",
+	"cultivator": "res://assets/px/mob_cultivator.png",
+	"boss_fox": "res://assets/px/boss_fox.png",
+	"boss_dragon": "res://assets/px/boss_dragon.png",
 }
 
 @onready var cam: Camera2D = $Camera2D
@@ -170,10 +170,10 @@ func _build_hero_nodes() -> void:
 	sw_core.color = Color(0.95, 0.99, 1.0, 0.95)
 	hero_fly_sword.add_child(sw_core)
 
-	# Crisp HD Anime Xianxia Cultivator Sprite (~140px tall on screen, razor sharp!)
+	# Crisp Hi-Bit Pixel Art Xianxia Cultivator Sprite (72px * 2.0x = 144px razor sharp!)
 	hero_sprite = Sprite2D.new()
-	hero_sprite.texture = load("res://assets/hd/hero_tien.png")
-	hero_sprite.scale = Vector2(0.42, 0.42)
+	hero_sprite.texture = load("res://assets/px/hero_tien.png")
+	hero_sprite.scale = Vector2(2.0, 2.0)
 	hero_sprite.position = Vector2(0, -68)
 	hero_visual.add_child(hero_sprite)
 
@@ -376,8 +376,8 @@ func _spawn_elder_npc(pos: Vector2, npc_name: String) -> void:
 	n.add_child(sh)
 
 	var spr := Sprite2D.new()
-	spr.texture = load("res://assets/hd/npc_elder.png")
-	spr.scale = Vector2(0.42, 0.42)
+	spr.texture = load("res://assets/px/npc_elder.png")
+	spr.scale = Vector2(2.0, 2.0)
 	spr.position = Vector2(0, -68)
 	n.add_child(spr)
 
@@ -471,10 +471,10 @@ func _create_enemy_entity(tpl: Dictionary, pos: Vector2, is_boss: bool) -> void:
 		root.add_child(sh)
 
 	var spr := Sprite2D.new()
-	spr.texture = load(String(ENEMY_TEXTURES.get(vis, "res://assets/hd/mob_wolf.png")))
-	var base_scale := 0.52 if is_boss else (0.38 if vis == "wolf" else 0.40)
+	spr.texture = load(String(ENEMY_TEXTURES.get(vis, "res://assets/px/mob_wolf.png")))
+	var base_scale := 2.3 if is_boss else (1.9 if vis == "wolf" else 2.0)
 	spr.scale = Vector2(base_scale, base_scale)
-	spr.position = Vector2(0, -110 if is_boss else (-48 if vis == "wolf" else -64))
+	spr.position = Vector2(0, -110 if is_boss else (-52 if vis == "wolf" else -66))
 	root.add_child(spr)
 
 	var top_off := 228.0 if is_boss else (106.0 if vis == "wolf" else 142.0)

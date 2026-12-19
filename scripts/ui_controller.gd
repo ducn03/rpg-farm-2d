@@ -130,7 +130,8 @@ func _build_title_screen() -> void:
 
 	# Showcase HD Anime Xianxia Cultivators flanking the Title Screen cleanly on the grass!
 	var left_hero := TextureRect.new()
-	left_hero.texture = load("res://assets/hd/hero_tien.png")
+	left_hero.texture = load("res://assets/px/hero_tien.png")
+	left_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	left_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	left_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	left_hero.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -139,7 +140,8 @@ func _build_title_screen() -> void:
 	title_root.add_child(left_hero)
 
 	var right_hero := TextureRect.new()
-	right_hero.texture = load("res://assets/hd/hero_yeu.png")
+	right_hero.texture = load("res://assets/px/hero_yeu.png")
+	right_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	right_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	right_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	right_hero.flip_h = true
@@ -670,6 +672,7 @@ func _render_account_modal() -> void:
 
 			var preview := TextureRect.new()
 			preview.texture = load(String(pdef["sprite"]))
+			preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			preview.custom_minimum_size = Vector2(150, 150)
